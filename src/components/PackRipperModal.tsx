@@ -128,8 +128,8 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
   const isReadyToConfirm = pickedUids.length === pack.pickCount;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/92 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
-      <div className="relative my-auto w-full max-w-5xl rounded-2xl border border-amber-400/35 bg-[#090e1d] p-5 sm:p-8 shadow-[0_0_80px_rgba(56,189,248,0.2)] overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
+      <div className="vault-glass relative my-auto w-full max-w-5xl rounded-2xl border-amber-300/40 p-5 sm:p-8 shadow-[0_0_90px_rgba(251,191,36,0.2)] overflow-hidden">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_20%,rgba(251,191,36,0.14),transparent_60%),radial-gradient(ellipse_at_50%_100%,rgba(56,189,248,0.16),transparent_60%)]" />
 
         <div className="relative z-10 flex flex-col items-center">
@@ -209,7 +209,7 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
               <button
                 type="button"
                 onClick={handleRipPack}
-                className="mt-6 px-8 py-3 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:brightness-110 text-slate-950 font-display text-lg tracking-wide shadow-[0_0_30px_rgba(251,191,36,0.5)] cursor-pointer transition-transform active:scale-95"
+                className="btn-bevel-gold mt-6 px-8 py-3 rounded-xl font-display text-lg tracking-wide cursor-pointer transition-all"
               >
                 RIP PACK OPEN!
               </button>
@@ -242,7 +242,7 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
                   <button
                     type="button"
                     onClick={handleRevealAll}
-                    className="px-6 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-hud font-bold uppercase tracking-wider cursor-pointer transition-all"
+                    className="btn-bevel-cyan px-6 py-2.5 rounded-xl font-hud font-bold uppercase tracking-wider cursor-pointer transition-all"
                   >
                     Reveal All Cards
                   </button>
@@ -255,8 +255,8 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
                     onClick={handleFinish}
                     className={`flex items-center gap-2 px-8 py-3 rounded-xl font-display text-base sm:text-lg tracking-wide transition-all ${
                       isReadyToConfirm
-                        ? 'bg-gradient-to-r from-emerald-400 to-cyan-400 hover:brightness-110 text-slate-950 shadow-[0_0_25px_rgba(52,211,153,0.5)] cursor-pointer'
-                        : 'bg-slate-800 text-slate-400 cursor-not-allowed'
+                        ? 'btn-bevel-gold cursor-pointer'
+                        : 'btn-bevel-disabled cursor-not-allowed'
                     }`}
                   >
                     {isReadyToConfirm && <Check className="w-5 h-5" />}

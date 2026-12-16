@@ -119,11 +119,11 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/92 backdrop-blur-md modal-safe-backdrop"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop"
       onClick={onClose}
     >
       <div
-        className="relative flex flex-col w-full max-w-6xl h-[92dvh] max-h-full rounded-2xl border border-amber-400/35 bg-[#0a1021] shadow-[0_0_80px_rgba(251,191,36,0.2)] overflow-hidden"
+        className="vault-glass relative flex flex-col w-full max-w-6xl h-[92dvh] max-h-full rounded-2xl border-amber-300/35 shadow-[0_0_90px_rgba(251,191,36,0.2)] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -379,56 +379,59 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
           </button>
         </div>
         </div>
+      </div>
 
-        {/* Full-Size 3D Holo Card Inspector */}
-        {inspectedCard && (
+      {/* Full-Size 3D Holo Card Inspector (sibling outside .vault-glass so fixed positioning is viewport-bound) */}
+      {inspectedCard && (
+        <div
+          className="fixed inset-0 z-60 flex items-start justify-center bg-black/85 backdrop-blur-sm modal-safe-backdrop overflow-y-auto"
+          onClick={(e) => {
+            e.stopPropagation();
+            setInspectedCard(null);
+          }}
+        >
           <div
-            className="fixed inset-0 z-60 flex items-start justify-center bg-slate-950/85 backdrop-blur-sm modal-safe-backdrop overflow-y-auto"
-            onClick={() => setInspectedCard(null)}
+            className="vault-glass relative my-auto flex flex-col items-center rounded-2xl border-amber-300/45 p-6 shadow-[0_0_70px_rgba(251,191,36,0.28)] max-w-sm w-full"
+            onClick={(e) => e.stopPropagation()}
           >
-            <div
-              className="relative my-auto flex flex-col items-center rounded-2xl border border-amber-400/40 bg-[#0b1224] p-6 shadow-[0_0_60px_rgba(56,189,248,0.3)] max-w-sm w-full"
-              onClick={(e) => e.stopPropagation()}
+            <button
+              type="button"
+              onClick={() => setInspectedCard(null)}
+              className="vault-pill absolute top-3 right-3 rounded-lg hover:brightness-125 p-1.5 text-slate-200 cursor-pointer"
+              aria-label="Close Inspector"
             >
-              <button
-                type="button"
-                onClick={() => setInspectedCard(null)}
-                className="absolute top-3 right-3 rounded-lg bg-slate-800 hover:bg-slate-700 p-1.5 text-slate-300 cursor-pointer"
-                aria-label="Close Inspector"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <X className="w-4 h-4" />
+            </button>
 
-              <div className="px-8 text-center text-[11px] font-hud font-bold uppercase tracking-widest text-amber-300 mb-3">
-                2025-26 Topps Chrome #{inspectedCard.template.cardNumber}
-                {inspectedCard.template.isUpdateSP ? ' (Update SP)' : ''}
+            <div className="px-8 text-center text-[11px] font-hud font-bold uppercase tracking-widest text-amber-300 mb-3">
+              2025-26 Topps Chrome #{inspectedCard.template.cardNumber}
+              {inspectedCard.template.isUpdateSP ? ' (Update SP)' : ''}
+            </div>
+
+            <div className="scale-110 my-3">
+              <ChromeCard card={inspectedCard} />
+            </div>
+
+            <div className="mt-4 text-center">
+              <div className="font-display text-lg text-white">
+                {inspectedCard.template.name}
               </div>
-
-              <div className="scale-110 my-3">
-                <ChromeCard card={inspectedCard} />
+              <div className="text-xs text-slate-400">
+                {inspectedCard.template.teamName} • #{inspectedCard.template.jerseyNumber} •{' '}
+                {inspectedCard.template.position}
               </div>
-
-              <div className="mt-4 text-center">
-                <div className="font-display text-lg text-white">
-                  {inspectedCard.template.name}
-                </div>
-                <div className="text-xs text-slate-400">
-                  {inspectedCard.template.teamName} • #{inspectedCard.template.jerseyNumber} •{' '}
-                  {inspectedCard.template.position}
-                </div>
-                <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-slate-900 border border-white/15 px-3 py-1 text-[11px] font-hud text-cyan-200">
-                  Best Finish:{' '}
-                  <strong className="text-amber-300">
-                    {REFRACTORS[inspectedCard.refractor].name}
-                  </strong>
-                  <span>•</span>
-                  <span>Pulled ×{binder[inspectedCard.templateId]?.count ?? 1}</span>
-                </div>
+              <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-black/60 border border-white/15 px-3 py-1 text-[11px] font-hud text-cyan-200">
+                Best Finish:{' '}
+                <strong className="text-amber-300">
+                  {REFRACTORS[inspectedCard.refractor].name}
+                </strong>
+                <span>•</span>
+                <span>Pulled ×{binder[inspectedCard.templateId]?.count ?? 1}</span>
               </div>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 };

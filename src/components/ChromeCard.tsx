@@ -75,7 +75,7 @@ export const ChromeCard: React.FC<ChromeCardProps> = ({
   // Authentic vertical trading card silhouette (scales crisply for iPhone, iPad & Desktop)
   const sizeClass = compact
     ? 'w-[138px] sm:w-[152px] h-[238px] sm:h-[256px]'
-    : 'w-[144px] sm:w-[164px] xl:w-[174px] h-[248px] sm:h-[274px] xl:h-[288px]';
+    : 'w-[144px] sm:w-[164px] xl:w-[162px] 2xl:w-[174px] h-[248px] sm:h-[274px] xl:h-[272px] 2xl:h-[288px]';
 
   const headerFinishLabel =
     card.serialNumber && refInfo.serialMax
@@ -127,10 +127,13 @@ export const ChromeCard: React.FC<ChromeCardProps> = ({
     );
   }
 
+  const isResting = !selected && !highlighting && activeTilt.rx === 0 && activeTilt.ry === 0;
   const shellStyle = {
-    transform: `perspective(750px) rotateX(${activeTilt.rx}deg) rotateY(${activeTilt.ry}deg) translateY(${
-      selected ? '-14px' : highlighting ? '-8px' : '0px'
-    }) scale(${highlighting ? 1.05 : selected ? 1.02 : 1})`,
+    transform: isResting
+      ? undefined
+      : `perspective(750px) rotateX(${activeTilt.rx}deg) rotateY(${activeTilt.ry}deg) translateY(${
+          selected ? '-14px' : highlighting ? '-8px' : '0px'
+        }) scale(${highlighting ? 1.05 : selected ? 1.02 : 1})`,
     '--mx': `${activeTilt.mx}%`,
     '--my': `${activeTilt.my}%`,
   } as React.CSSProperties;
@@ -139,12 +142,14 @@ export const ChromeCard: React.FC<ChromeCardProps> = ({
     disabled ? 'opacity-65 cursor-not-allowed' : onClick ? 'cursor-pointer' : 'cursor-default'
   } bg-gradient-to-br ${refInfo.borderGradient} ${
     highlighting
-      ? 'ring-4 ring-amber-300 shadow-[0_0_35px_rgba(251,191,36,0.95)] z-30'
+      ? 'ring-4 ring-amber-300 shadow-[0_0_38px_rgba(251,191,36,0.95),0_20px_38px_rgba(0,0,0,0.88)] z-30'
       : selected
-        ? 'ring-2 ring-cyan-300 shadow-[0_16px_32px_rgba(56,189,248,0.5)] z-20'
+        ? abilityActive
+          ? 'ring-2 ring-emerald-300 shadow-[0_20px_38px_rgba(0,0,0,0.86),0_0_26px_rgba(52,211,153,0.52)] z-20'
+          : 'ring-2 ring-cyan-300 shadow-[0_20px_38px_rgba(0,0,0,0.86),0_0_24px_rgba(56,189,248,0.5)] z-20'
         : isSuper
-          ? 'shadow-[0_10px_28px_rgba(251,191,36,0.55)]'
-          : 'shadow-[0_10px_24px_rgba(0,0,0,0.65)]'
+          ? 'shadow-[0_16px_32px_rgba(0,0,0,0.82),0_0_24px_rgba(251,191,36,0.5)]'
+          : 'shadow-[0_16px_30px_rgba(0,0,0,0.84),0_4px_10px_rgba(0,0,0,0.65)]'
   }`;
 
   const cardInner = (
@@ -152,12 +157,12 @@ export const ChromeCard: React.FC<ChromeCardProps> = ({
       {/* Selected or Scoring Floating Tag */}
       {(selected || badgeText) && (
         <div
-          className={`pointer-events-none absolute -top-3 left-1/2 -translate-x-1/2 z-40 px-2.5 py-0.5 rounded-full text-[9.5px] font-hud font-bold uppercase tracking-wider shadow-lg whitespace-nowrap ${
+          className={`pointer-events-none absolute -top-3.5 left-1/2 -translate-x-1/2 z-40 px-2.5 py-0.5 rounded-full text-[9.5px] font-hud font-bold uppercase tracking-wider whitespace-nowrap ${
             badgeText
-              ? 'bg-amber-400 text-slate-950 animate-bounce'
+              ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 border border-yellow-100 shadow-[0_0_16px_rgba(251,191,36,0.85)] animate-bounce'
               : abilityActive
-                ? 'bg-emerald-400 text-slate-950 shadow-[0_0_12px_rgba(52,211,153,0.8)]'
-                : 'bg-cyan-400 text-slate-950'
+                ? 'bg-emerald-950/95 text-emerald-200 border border-emerald-400 shadow-[0_0_16px_rgba(52,211,153,0.85),inset_0_1px_0_rgba(167,243,208,0.45)]'
+                : 'bg-cyan-950/95 text-cyan-200 border border-cyan-400 shadow-[0_0_14px_rgba(56,189,248,0.75),inset_0_1px_0_rgba(165,243,252,0.4)]'
           }`}
         >
           {badgeText ?? (abilityActive ? '★ SYNERGY ON' : 'IN LINEUP')}
@@ -165,7 +170,7 @@ export const ChromeCard: React.FC<ChromeCardProps> = ({
       )}
 
       {/* Inner Metallic Card Frame */}
-      <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[9px] bg-[#090d1a] border border-white/30">
+      <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[9px] bg-[#090d1a] border border-white/35 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45)]">
         {showRealCardArt ? (
           /* === AUTHENTIC REAL TOPPS / TOPPS CHROME CARD ART === */
           <div

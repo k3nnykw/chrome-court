@@ -1,11 +1,22 @@
 @import "tailwindcss";
 
 @layer base {
+  html,
+  body {
+    overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    background-color: #060a14;
+    background-color: #070606;
     color: #f8fafc;
     overflow-x: hidden;
+    padding-top: env(safe-area-inset-top);
+    padding-right: env(safe-area-inset-right);
+    padding-bottom: env(safe-area-inset-bottom);
+    padding-left: env(safe-area-inset-left);
   }
 
   .font-display {
@@ -17,44 +28,6 @@
   }
 }
 
-/* Arena hardwood + neon vignette */
-.arena-bg {
-  background:
-    radial-gradient(ellipse 80% 55% at 50% 0%, rgba(56, 189, 248, 0.14), transparent 65%),
-    radial-gradient(ellipse 65% 50% at 50% 100%, rgba(251, 191, 36, 0.12), transparent 65%),
-    linear-gradient(180deg, #070b16 0%, #0b1224 48%, #070b16 100%);
-}
-
-/* Subtle horizontal hardwood planks */
-.hardwood-surface {
-  background-image:
-    repeating-linear-gradient(
-      0deg,
-      rgba(255, 255, 255, 0.018) 0px,
-      rgba(255, 255, 255, 0.018) 1px,
-      transparent 1px,
-      transparent 22px
-    ),
-    radial-gradient(ellipse at 50% 50%, rgba(30, 58, 138, 0.22), rgba(7, 11, 22, 0.94));
-}
-
-/* iPhone & iPad touch ergonomics, safe areas & scrollbar helpers */
-@layer base {
-  html,
-  body {
-    overscroll-behavior-y: none;
-    -webkit-tap-highlight-color: transparent;
-    touch-action: manipulation;
-  }
-
-  body {
-    padding-top: env(safe-area-inset-top);
-    padding-right: env(safe-area-inset-right);
-    padding-bottom: env(safe-area-inset-bottom);
-    padding-left: env(safe-area-inset-left);
-  }
-}
-
 @layer components {
   .modal-safe-backdrop {
     padding-top: max(1rem, env(safe-area-inset-top));
@@ -62,158 +35,422 @@
     padding-bottom: max(1rem, env(safe-area-inset-bottom));
     padding-left: max(1rem, env(safe-area-inset-left));
   }
-}
 
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-  -webkit-overflow-scrolling: touch;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-/* Topps Chrome Holographic Foil Overlays */
-.chrome-card-shell {
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
-}
-
-.foil-overlay {
-  pointer-events: none;
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  mix-blend-mode: color-dodge;
-  opacity: 0.42;
-  transition: opacity 200ms ease;
-}
-
-@media (hover: hover) {
-  .chrome-card-shell:not(:disabled):not([data-disabled="true"]):hover .foil-overlay {
-    opacity: 0.75;
+  /* Championship Vault Arena Atmosphere — warm volumetric corner beams + espresso obsidian depth */
+  .arena-bg {
+    background-color: #080605;
+    background-image:
+      radial-gradient(ellipse 46% 38% at 10% -4%, rgba(251, 206, 128, 0.2), transparent 68%),
+      radial-gradient(ellipse 46% 38% at 90% -4%, rgba(251, 206, 128, 0.2), transparent 68%),
+      radial-gradient(ellipse 52% 28% at 50% 6%, rgba(56, 189, 248, 0.14), transparent 65%),
+      radial-gradient(ellipse 75% 45% at 50% 102%, rgba(245, 158, 11, 0.11), transparent 70%),
+      linear-gradient(180deg, #0b0908 0%, #150e0a 48%, #090706 100%);
   }
-}
 
-.foil-base {
-  background: linear-gradient(
-    115deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.35) 45%,
-    rgba(203, 213, 225, 0.2) 55%,
-    transparent 80%
-  );
-  background-position: var(--mx, 50%) var(--my, 50%);
-  background-size: 220% 220%;
-}
+  /* Dark Espresso Lacquered Herringbone Hardwood Court Surface (GPU-light inline SVG pattern + wet lacquer sheen) */
+  .hardwood-surface {
+    background-color: #1c110a;
+    background-image:
+      /* Warm overhead spotlight reflections on wet lacquer */
+      radial-gradient(ellipse 56% 42% at 18% 8%, rgba(255, 224, 168, 0.19), transparent 64%),
+      radial-gradient(ellipse 56% 42% at 82% 8%, rgba(255, 224, 168, 0.19), transparent 64%),
+      radial-gradient(ellipse 46% 36% at 50% 48%, rgba(56, 189, 248, 0.08), transparent 68%),
+      /* Broad diagonal glossy lacquer reflection sweep */
+      linear-gradient(
+        118deg,
+        transparent 16%,
+        rgba(255, 241, 214, 0.06) 36%,
+        rgba(255, 255, 255, 0.025) 46%,
+        transparent 62%
+      ),
+      /* Deep arena edge vignette */
+      radial-gradient(ellipse 88% 82% at 50% 50%, transparent 45%, rgba(6, 4, 3, 0.78) 100%),
+      /* Seamless Espresso & Walnut Herringbone Parquet Tile */
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='80' viewBox='0 0 160 80'%3E%3Crect width='160' height='80' fill='%23190f09'/%3E%3Cg stroke='%230b0603' stroke-width='1.1'%3E%3Cpath d='M0 20L40 0V20L0 40Z' fill='%2327170e'/%3E%3Cpath d='M0 40L40 20V40L0 60Z' fill='%231f120b'/%3E%3Cpath d='M0 60L40 40V60L0 80Z' fill='%232c1a10'/%3E%3Cpath d='M0 0L40 -20V0L0 20ZM0 80L40 60V80L0 100Z' fill='%2323140c'/%3E%3Cpath d='M40 0L80 20V40L40 20Z' fill='%231c1009'/%3E%3Cpath d='M40 20L80 40V60L40 40Z' fill='%2329180f'/%3E%3Cpath d='M40 40L80 60V80L40 60Z' fill='%231d110a'/%3E%3Cpath d='M40 -20L80 0V20L40 0ZM40 60L80 80V100L40 80Z' fill='%2325160d'/%3E%3Cpath d='M80 20L120 0V20L80 40Z' fill='%2322130b'/%3E%3Cpath d='M80 40L120 20V40L80 60Z' fill='%232b1910'/%3E%3Cpath d='M80 60L120 40V60L80 80Z' fill='%231e110a'/%3E%3Cpath d='M80 0L120 -20V0L80 20ZM80 80L120 60V80L80 100Z' fill='%2326170e'/%3E%3Cpath d='M120 0L160 20V40L120 20Z' fill='%2328170e'/%3E%3Cpath d='M120 20L160 40V60L120 40Z' fill='%231c1009'/%3E%3Cpath d='M120 40L160 60V80L120 60Z' fill='%2324150d'/%3E%3Cpath d='M120 -20L160 0V20L120 0ZM120 60L160 80V100L120 80Z' fill='%231f120b'/%3E%3C/g%3E%3Cg stroke='%23f5d093' stroke-opacity='0.055' stroke-width='0.8' fill='none'%3E%3Cpath d='M2 24L38 6M4 46L38 29M3 68L39 50M42 9L78 27M43 31L78 49M42 52L78 70M82 27L118 9M83 48L118 31M82 69L118 51M122 10L158 28M122 32L158 50M122 53L158 71'/%3E%3C/g%3E%3C/svg%3E");
+    background-size: auto, auto, auto, auto, auto, 160px 80px;
+  }
 
-.foil-refractor {
-  background: linear-gradient(
-    125deg,
-    rgba(255, 0, 128, 0.35) 0%,
-    rgba(255, 196, 0, 0.38) 22%,
-    rgba(0, 255, 170, 0.38) 45%,
-    rgba(0, 180, 255, 0.42) 68%,
-    rgba(180, 70, 255, 0.4) 88%,
-    rgba(255, 0, 128, 0.35) 100%
-  );
-  background-position: var(--mx, 50%) var(--my, 50%);
-  background-size: 240% 240%;
-  opacity: 0.56;
-}
-
-.foil-prism {
-  background-image:
-    repeating-linear-gradient(
-      60deg,
-      rgba(56, 189, 248, 0.3) 0px,
-      rgba(232, 121, 249, 0.32) 12px,
-      rgba(250, 204, 21, 0.25) 24px
-    ),
-    repeating-linear-gradient(
-      -60deg,
-      rgba(255, 255, 255, 0.25) 0px,
-      transparent 10px,
-      rgba(56, 189, 248, 0.22) 20px
+  /* Championship Vault Frosted Smoked-Glass Panel */
+  .vault-glass {
+    background: linear-gradient(
+      180deg,
+      rgba(26, 25, 29, 0.86) 0%,
+      rgba(13, 13, 17, 0.92) 55%,
+      rgba(8, 8, 11, 0.96) 100%
     );
-  background-position: var(--mx, 50%) var(--my, 50%);
-  background-size: 200% 200%;
-  opacity: 0.52;
-}
+    border: 1px solid rgba(255, 232, 194, 0.16);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 245, 224, 0.16),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.65),
+      0 14px 32px rgba(0, 0, 0, 0.68);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+  }
 
-.foil-green {
-  background: linear-gradient(
-    130deg,
-    rgba(16, 185, 129, 0.45) 0%,
-    rgba(167, 243, 208, 0.55) 35%,
-    rgba(5, 150, 105, 0.4) 65%,
-    rgba(52, 211, 153, 0.5) 100%
-  );
-  background-position: var(--mx, 50%) var(--my, 50%);
-  background-size: 230% 230%;
-  opacity: 0.52;
-}
-
-.foil-blue-wave {
-  background-image:
-    repeating-radial-gradient(
-      circle at var(--mx, 50%) var(--my, 50%),
-      rgba(192, 132, 252, 0.48) 0px,
-      rgba(147, 51, 234, 0.38) 12px,
-      rgba(240, 171, 252, 0.52) 22px,
-      rgba(88, 28, 135, 0.38) 34px
+  /* Smoked Glass Dark Pill (Possessions / Subs / Sort / Clear) */
+  .vault-pill {
+    background: linear-gradient(
+      180deg,
+      rgba(44, 43, 48, 0.92) 0%,
+      rgba(21, 21, 26, 0.96) 60%,
+      rgba(12, 12, 16, 0.98) 100%
     );
-  opacity: 0.58;
-}
+    border: 1px solid rgba(255, 235, 200, 0.2);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.65),
+      0 6px 14px rgba(0, 0, 0, 0.6);
+  }
 
-.foil-gold {
-  background: linear-gradient(
-    125deg,
-    rgba(254, 240, 138, 0.5) 0%,
-    rgba(245, 158, 11, 0.55) 30%,
-    rgba(255, 255, 255, 0.65) 50%,
-    rgba(217, 119, 6, 0.55) 72%,
-    rgba(253, 224, 71, 0.5) 100%
-  );
-  background-position: var(--mx, 50%) var(--my, 50%);
-  background-size: 240% 240%;
-  opacity: 0.62;
-}
+  /* Illuminated Brushed-Brass & Acrylic Graded Slab Pedestal (Concept 3) */
+  .brass-pedestal {
+    background:
+      radial-gradient(ellipse 75% 55% at 50% 100%, rgba(251, 191, 36, 0.18), transparent 72%),
+      radial-gradient(ellipse 65% 45% at 50% 0%, rgba(56, 189, 248, 0.1), transparent 68%),
+      linear-gradient(180deg, rgba(24, 21, 18, 0.88) 0%, rgba(14, 12, 11, 0.94) 100%);
+    border: 1px solid rgba(232, 192, 114, 0.36);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 236, 189, 0.24),
+      inset 0 -3px 12px rgba(245, 158, 11, 0.12),
+      0 14px 30px rgba(0, 0, 0, 0.72),
+      0 6px 20px rgba(56, 189, 248, 0.08);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+  }
 
-.foil-red {
-  background: linear-gradient(
-    135deg,
-    rgba(239, 68, 68, 0.55) 0%,
-    rgba(251, 146, 60, 0.55) 32%,
-    rgba(255, 255, 255, 0.58) 52%,
-    rgba(225, 29, 72, 0.55) 75%,
-    rgba(248, 113, 113, 0.5) 100%
-  );
-  background-position: var(--mx, 50%) var(--my, 50%);
-  background-size: 240% 240%;
-  opacity: 0.62;
-}
-
-/* Legendary 1/1 Gold Vinyl Superfractor concentric shimmer! */
-.foil-superfractor {
-  background-image:
-    repeating-radial-gradient(
-      circle at 50% 44%,
-      rgba(254, 249, 195, 0.52) 0px,
-      rgba(245, 158, 11, 0.45) 7px,
-      rgba(255, 255, 255, 0.55) 11px,
-      rgba(180, 83, 9, 0.45) 18px
-    ),
-    conic-gradient(
-      from 0deg at 50% 44%,
-      rgba(253, 224, 71, 0.35),
-      rgba(255, 255, 255, 0.55),
-      rgba(245, 158, 11, 0.35),
-      rgba(255, 255, 255, 0.55),
-      rgba(253, 224, 71, 0.35)
+  .brass-pedestal-base {
+    background: linear-gradient(
+      90deg,
+      rgba(138, 99, 46, 0.4) 0%,
+      rgba(246, 214, 145, 0.9) 24%,
+      rgba(196, 146, 68, 0.85) 50%,
+      rgba(246, 214, 145, 0.9) 76%,
+      rgba(138, 99, 46, 0.4) 100%
     );
-  opacity: 0.68;
-  animation: superSpinPulse 4s linear infinite;
+    box-shadow:
+      0 2px 10px rgba(251, 191, 36, 0.45),
+      0 4px 14px rgba(56, 189, 248, 0.35);
+  }
+
+  /* Variation B — Sculpted Carbon-Fiber & Brushed-Gunmetal Arena Halo Jumbotron */
+  .halo-board-shell {
+    background: linear-gradient(
+      180deg,
+      #484f5c 0%,
+      #272c35 16%,
+      #161920 52%,
+      #232831 86%,
+      #12151b 100%
+    );
+    border: 1px solid rgba(226, 232, 240, 0.24);
+    box-shadow:
+      inset 0 1px 1px rgba(255, 255, 255, 0.38),
+      inset 0 -2px 4px rgba(0, 0, 0, 0.85),
+      0 18px 40px rgba(0, 0, 0, 0.85),
+      0 0 28px rgba(56, 189, 248, 0.14);
+  }
+
+  .halo-carbon {
+    background-color: #101319;
+    background-image:
+      linear-gradient(135deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+      linear-gradient(225deg, rgba(255, 255, 255, 0.06) 25%, transparent 25%),
+      linear-gradient(45deg, rgba(0, 0, 0, 0.45) 25%, transparent 25%),
+      linear-gradient(315deg, rgba(255, 255, 255, 0.04) 25%, #101319 25%);
+    background-position: 4px 0, 4px 0, 0 0, 0 0;
+    background-size: 8px 8px;
+  }
+
+  .led-matrix {
+    background-color: #070a10;
+    background-image:
+      radial-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
+      radial-gradient(ellipse 70% 60% at 50% 42%, rgba(251, 191, 36, 0.09), transparent 72%),
+      linear-gradient(180deg, #06090f 0%, #0d131f 55%, #070a11 100%);
+    background-size: 4px 4px, 100% 100%, 100% 100%;
+    box-shadow:
+      inset 0 3px 12px rgba(0, 0, 0, 0.92),
+      inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  }
+
+  /* Concept 1 — Tactile Beveled Brushed-Gold Push Button (RUN PLAY!) */
+  .btn-bevel-gold {
+    background: linear-gradient(
+      180deg,
+      #fef0be 0%,
+      #f0c563 22%,
+      #d49b35 62%,
+      #b57b1e 92%,
+      #e5b651 100%
+    );
+    border: 1.5px solid #fae19e;
+    color: #1c1204;
+    text-shadow: 0 1px 0 rgba(255, 248, 220, 0.65);
+    box-shadow:
+      inset 0 2px 1px rgba(255, 252, 236, 0.8),
+      inset 0 -3px 4px rgba(105, 65, 8, 0.65),
+      0 6px 18px rgba(0, 0, 0, 0.72),
+      0 0 24px rgba(245, 184, 65, 0.38);
+  }
+
+  .btn-bevel-gold:hover:not(:disabled) {
+    filter: brightness(1.07);
+    box-shadow:
+      inset 0 2px 2px rgba(255, 252, 236, 0.92),
+      inset 0 -3px 4px rgba(105, 65, 8, 0.65),
+      0 8px 22px rgba(0, 0, 0, 0.78),
+      0 0 30px rgba(251, 191, 36, 0.58);
+  }
+
+  .btn-bevel-gold:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+    box-shadow:
+      inset 0 2px 4px rgba(85, 50, 4, 0.75),
+      0 2px 8px rgba(0, 0, 0, 0.72);
+  }
+
+  /* Concept 1 — Tactile Beveled Anodized Cyan Push Button (SUB OUT) */
+  .btn-bevel-cyan {
+    background: linear-gradient(
+      180deg,
+      #38c3f0 0%,
+      #0d7aa3 20%,
+      #075480 68%,
+      #053e63 92%,
+      #0c729b 100%
+    );
+    border: 1.5px solid #67d9ff;
+    color: #f4fbff;
+    text-shadow: 0 1px 2px rgba(2, 20, 36, 0.9);
+    box-shadow:
+      inset 0 2px 1px rgba(205, 245, 255, 0.65),
+      inset 0 -3px 4px rgba(3, 30, 52, 0.8),
+      0 6px 18px rgba(0, 0, 0, 0.72),
+      0 0 22px rgba(34, 211, 238, 0.34);
+  }
+
+  .btn-bevel-cyan:hover:not(:disabled) {
+    filter: brightness(1.09);
+    box-shadow:
+      inset 0 2px 2px rgba(224, 249, 255, 0.88),
+      inset 0 -3px 4px rgba(4, 42, 71, 0.75),
+      0 8px 22px rgba(0, 0, 0, 0.78),
+      0 0 28px rgba(56, 189, 248, 0.52);
+  }
+
+  .btn-bevel-cyan:active:not(:disabled) {
+    transform: translateY(1px) scale(0.985);
+    box-shadow:
+      inset 0 2px 4px rgba(4, 34, 58, 0.85),
+      0 2px 8px rgba(0, 0, 0, 0.72);
+  }
+
+  /* Disabled Machined Gunmetal Button State */
+  .btn-bevel-disabled {
+    background: linear-gradient(180deg, #272a32 0%, #191b21 100%);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #64748b;
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.06),
+      0 4px 10px rgba(0, 0, 0, 0.45);
+  }
+
+  /* Concept 1 — Brushed Gunmetal Card Dock Tray */
+  .gunmetal-dock {
+    background:
+      linear-gradient(
+        180deg,
+        rgba(38, 42, 50, 0.92) 0%,
+        rgba(20, 22, 28, 0.96) 14%,
+        rgba(11, 12, 16, 0.98) 100%
+      );
+    border: 1px solid rgba(255, 234, 198, 0.15);
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.18),
+      inset 0 10px 24px rgba(0, 0, 0, 0.55),
+      0 -6px 26px rgba(0, 0, 0, 0.65),
+      0 14px 30px rgba(0, 0, 0, 0.75);
+  }
+
+  .gunmetal-dock-rail {
+    background: linear-gradient(
+      180deg,
+      rgba(12, 13, 18, 0.92) 0%,
+      rgba(26, 29, 36, 0.88) 45%,
+      rgba(15, 17, 22, 0.96) 100%
+    );
+    border-top: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow:
+      inset 0 4px 12px rgba(0, 0, 0, 0.75),
+      inset 0 -1px 0 rgba(255, 230, 185, 0.12);
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Topps Chrome Holographic Foil Overlays & Grounded Studio Shadows */
+  .chrome-card-shell {
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
+  }
+
+  .foil-overlay {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    mix-blend-mode: color-dodge;
+    opacity: 0.42;
+    transition: opacity 200ms ease;
+  }
+
+  @media (hover: hover) {
+    .chrome-card-shell:not(:disabled):not([data-disabled="true"]):hover {
+      will-change: transform;
+    }
+
+    .chrome-card-shell:not(:disabled):not([data-disabled="true"]):hover .foil-overlay {
+      opacity: 0.78;
+    }
+  }
+
+  .foil-base {
+    background: linear-gradient(
+      115deg,
+      transparent 20%,
+      rgba(255, 255, 255, 0.38) 45%,
+      rgba(203, 213, 225, 0.22) 55%,
+      transparent 80%
+    );
+    background-position: var(--mx, 50%) var(--my, 50%);
+    background-size: 220% 220%;
+  }
+
+  .foil-refractor {
+    background: linear-gradient(
+      125deg,
+      rgba(255, 0, 128, 0.35) 0%,
+      rgba(255, 196, 0, 0.38) 22%,
+      rgba(0, 255, 170, 0.38) 45%,
+      rgba(0, 180, 255, 0.42) 68%,
+      rgba(180, 70, 255, 0.4) 88%,
+      rgba(255, 0, 128, 0.35) 100%
+    );
+    background-position: var(--mx, 50%) var(--my, 50%);
+    background-size: 240% 240%;
+    opacity: 0.56;
+  }
+
+  .foil-prism {
+    background-image:
+      repeating-linear-gradient(
+        60deg,
+        rgba(56, 189, 248, 0.3) 0px,
+        rgba(232, 121, 249, 0.32) 12px,
+        rgba(250, 204, 21, 0.25) 24px
+      ),
+      repeating-linear-gradient(
+        -60deg,
+        rgba(255, 255, 255, 0.25) 0px,
+        transparent 10px,
+        rgba(56, 189, 248, 0.22) 20px
+      );
+    background-position: var(--mx, 50%) var(--my, 50%);
+    background-size: 200% 200%;
+    opacity: 0.52;
+  }
+
+  .foil-green {
+    background: linear-gradient(
+      130deg,
+      rgba(16, 185, 129, 0.45) 0%,
+      rgba(167, 243, 208, 0.55) 35%,
+      rgba(5, 150, 105, 0.4) 65%,
+      rgba(52, 211, 153, 0.5) 100%
+    );
+    background-position: var(--mx, 50%) var(--my, 50%);
+    background-size: 230% 230%;
+    opacity: 0.52;
+  }
+
+  .foil-blue-wave {
+    background-image:
+      repeating-radial-gradient(
+        circle at var(--mx, 50%) var(--my, 50%),
+        rgba(192, 132, 252, 0.48) 0px,
+        rgba(147, 51, 234, 0.38) 12px,
+        rgba(240, 171, 252, 0.52) 22px,
+        rgba(88, 28, 135, 0.38) 34px
+      );
+    opacity: 0.58;
+  }
+
+  .foil-gold {
+    background: linear-gradient(
+      125deg,
+      rgba(254, 240, 138, 0.5) 0%,
+      rgba(245, 158, 11, 0.55) 30%,
+      rgba(255, 255, 255, 0.65) 50%,
+      rgba(217, 119, 6, 0.55) 72%,
+      rgba(253, 224, 71, 0.5) 100%
+    );
+    background-position: var(--mx, 50%) var(--my, 50%);
+    background-size: 240% 240%;
+    opacity: 0.62;
+  }
+
+  .foil-red {
+    background: linear-gradient(
+      135deg,
+      rgba(239, 68, 68, 0.55) 0%,
+      rgba(251, 146, 60, 0.55) 32%,
+      rgba(255, 255, 255, 0.58) 52%,
+      rgba(225, 29, 72, 0.55) 75%,
+      rgba(248, 113, 113, 0.5) 100%
+    );
+    background-position: var(--mx, 50%) var(--my, 50%);
+    background-size: 240% 240%;
+    opacity: 0.62;
+  }
+
+  /* Legendary 1/1 Gold Vinyl Superfractor concentric shimmer! */
+  .foil-superfractor {
+    background-image:
+      repeating-radial-gradient(
+        circle at 50% 44%,
+        rgba(254, 249, 195, 0.52) 0px,
+        rgba(245, 158, 11, 0.45) 7px,
+        rgba(255, 255, 255, 0.55) 11px,
+        rgba(180, 83, 9, 0.45) 18px
+      ),
+      conic-gradient(
+        from 0deg at 50% 44%,
+        rgba(253, 224, 71, 0.35),
+        rgba(255, 255, 255, 0.55),
+        rgba(245, 158, 11, 0.35),
+        rgba(255, 255, 255, 0.55),
+        rgba(253, 224, 71, 0.35)
+      );
+    opacity: 0.68;
+    animation: superSpinPulse 4s linear infinite;
+  }
+
+  .animate-card-pop {
+    animation: cardPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+
+  .animate-score-pulse {
+    animation: scorePulse 0.32s ease-out;
+  }
+
+  .animate-pack-shake:hover {
+    animation: packShake 0.45s ease-in-out infinite;
+  }
 }
 
 @keyframes superSpinPulse {
@@ -245,7 +482,7 @@
     transform: scale(1);
   }
   45% {
-    transform: scale(1.1);
+    transform: scale(1.08);
   }
   100% {
     transform: scale(1);
@@ -260,30 +497,18 @@
   80% { transform: rotate(2.5deg) scale(1.02); }
 }
 
-.animate-card-pop {
-  animation: cardPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-.animate-score-pulse {
-  animation: scorePulse 0.32s ease-out;
-}
-
-.animate-pack-shake:hover {
-  animation: packShake 0.45s ease-in-out infinite;
-}
-
 /* Custom sleek scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: rgba(15, 23, 42, 0.6);
+  background: rgba(14, 11, 9, 0.72);
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.35);
+  background: rgba(214, 173, 102, 0.35);
   border-radius: 999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(251, 191, 36, 0.6);
+  background: rgba(245, 198, 102, 0.65);
 }

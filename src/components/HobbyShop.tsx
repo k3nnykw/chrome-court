@@ -87,19 +87,19 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
     <div className="min-h-[100dvh] arena-bg px-3 sm:px-6 py-5">
       <div className="mx-auto max-w-6xl">
         {/* Top Shop Header Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-amber-400/30 bg-slate-900/85 backdrop-blur-md px-5 py-4 shadow-xl">
+        <div className="vault-glass flex flex-wrap items-center justify-between gap-4 rounded-2xl border-amber-300/35 px-5 py-4">
           <div>
             <div className="flex items-center gap-2 text-amber-300 font-hud text-xs uppercase tracking-[0.2em]">
               <ShoppingBag className="w-4 h-4" />
               BETWEEN-QUARTER TIMEOUT
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl bg-gradient-to-r from-white via-cyan-200 to-amber-300 bg-clip-text text-transparent">
+            <h1 className="font-display text-2xl sm:text-3xl bg-gradient-to-b from-[#fff5d6] via-amber-200 to-amber-400 bg-clip-text text-transparent">
               TOPPS CHROME HOBBY SHOP
             </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <div className="rounded-xl border border-emerald-400/40 bg-emerald-950/60 px-4 py-1.5 text-center">
+            <div className="rounded-xl border border-emerald-400/40 bg-emerald-950/55 px-4 py-1.5 text-center shadow-inner">
               <div className="text-[10px] font-hud uppercase tracking-wider text-emerald-300">
                 Hobby Cash
               </div>
@@ -112,7 +112,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
             <button
               type="button"
               onClick={onContinue}
-              className="flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:brightness-110 px-6 py-3 font-display text-sm sm:text-base text-slate-950 shadow-[0_0_25px_rgba(251,191,36,0.45)] cursor-pointer transition-transform active:scale-95"
+              className="btn-bevel-gold flex items-center gap-2 rounded-xl px-6 py-3 font-display text-sm sm:text-base cursor-pointer transition-all"
             >
               <span>
                 TIP OFF Q{nextQuarter} ({nextTarget.toLocaleString()} PTS)
@@ -123,7 +123,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
         </div>
 
         {/* Upcoming Opponent Scouting Strip */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-900/60 px-4 py-2.5 text-xs">
+        <div className="vault-glass mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl px-4 py-2.5 text-xs">
           <div className="flex items-center gap-2">
             {nextRival.logoUrl && !failedImages.has(nextRival.logoUrl) ? (
               <img
@@ -200,7 +200,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
         {activeStation === 'shop' && (
           <div className="mt-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
             {/* Wax Packs Shelf */}
-            <div className="lg:col-span-6 rounded-2xl border border-cyan-400/25 bg-slate-900/75 p-5">
+            <div className="lg:col-span-6 vault-glass rounded-2xl border-cyan-400/25 p-5">
               <div className="mb-4">
                 <h2 className="font-display text-xl text-white">RIP TOPPS CHROME PACKS</h2>
                 <p className="text-xs text-slate-400">
@@ -256,8 +256,8 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
                         onClick={() => onBuyPack(type)}
                         className={`mt-4 w-full py-2 rounded-lg font-display text-sm tracking-wide transition-all ${
                           affordable
-                            ? 'bg-gradient-to-r from-cyan-400 to-blue-500 hover:brightness-110 text-slate-950 cursor-pointer shadow-md'
-                            : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                            ? 'btn-bevel-cyan cursor-pointer'
+                            : 'btn-bevel-disabled cursor-not-allowed'
                         }`}
                       >
                         RIP PACK • ${pack.price}
@@ -269,7 +269,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
             </div>
 
             {/* Graded Slabs Display Case */}
-            <div className="lg:col-span-6 rounded-2xl border border-amber-400/25 bg-slate-900/75 p-5">
+            <div className="lg:col-span-6 brass-pedestal rounded-2xl p-5">
               <div className="flex items-center justify-between gap-2 mb-4">
                 <div>
                   <h2 className="font-display text-xl text-white">GRADED SLAB CASE</h2>
@@ -318,7 +318,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
             </div>
 
             {/* Coach's Playbook Drills (Permanent Combo Level-Ups!) */}
-            <div className="lg:col-span-12 rounded-2xl border border-fuchsia-400/25 bg-slate-900/75 p-4">
+            <div className="lg:col-span-12 vault-glass rounded-2xl border-fuchsia-400/25 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div className="flex items-center gap-2">
                   <ClipboardList className="w-5 h-5 text-fuchsia-300" />
@@ -390,7 +390,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
 
             {/* Your Active Trophy Case (Sellable) */}
             {slabs.length > 0 && (
-              <div className="lg:col-span-12 rounded-2xl border border-white/10 bg-slate-900/60 p-4">
+              <div className="lg:col-span-12 brass-pedestal rounded-2xl p-4">
                 <div className="text-xs font-hud font-bold uppercase tracking-wider text-slate-300 mb-3">
                   YOUR EQUIPPED GRADED SLAB SHELF ({slabs.length}/{MAX_SLABS})
                 </div>
@@ -411,7 +411,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
 
         {/* === REFRACTOR FOIL LAB (UPGRADE CARDS!) === */}
         {activeStation === 'upgrade' && (
-          <div className="mt-5 rounded-2xl border border-amber-400/30 bg-slate-900/80 p-5">
+          <div className="mt-5 vault-glass rounded-2xl border-amber-400/30 p-5">
             <div className="mb-4">
               <h2 className="font-display text-xl text-amber-300">REFRACTOR FOIL LAB</h2>
               <p className="text-xs sm:text-sm text-slate-300">
@@ -455,7 +455,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
 
         {/* === WAIVE / CUT STATION === */}
         {activeStation === 'cut' && (
-          <div className="mt-5 rounded-2xl border border-rose-400/30 bg-slate-900/80 p-5">
+          <div className="mt-5 vault-glass rounded-2xl border-rose-400/30 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div>
                 <h2 className="font-display text-xl text-rose-300">WAIVE / CUT PLAYER</h2>

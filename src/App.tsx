@@ -13,6 +13,7 @@ import {
   ArrowUpDown,
   Home,
 } from 'lucide-react';
+import { ArenaHaloJumbotron } from './components/ArenaHaloJumbotron';
 import { ChromeCard } from './components/ChromeCard';
 import { CollectionBinderModal } from './components/CollectionBinderModal';
 import { CourtBackdrop } from './components/CourtBackdrop';
@@ -820,90 +821,167 @@ export default function App() {
       <div
         inert={isCourtBlocked || undefined}
         aria-hidden={isCourtBlocked || undefined}
-        className="mx-auto w-full max-w-[1400px] flex-1 flex flex-col gap-2"
+        className="mx-auto w-full max-w-[1400px] flex-1 flex flex-col gap-2.5"
       >
-        {/* === TOP ARENA BAR: MATCHUP + GRADED SLABS RAIL + UTILITY === */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2 items-stretch">
-          {/* Matchup & Scoreboard Progress */}
-          <div className="lg:col-span-4 rounded-2xl border border-white/15 bg-slate-900/85 backdrop-blur-md p-3 shadow-xl flex flex-col justify-between">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <div className="text-[10px] font-hud font-bold uppercase tracking-widest text-amber-300 truncate">
-                  {currentRival.roundTitle}
+        {/* === TOP ARENA BAR: SMOKED-GLASS MATCHUP + VARIATION B HALO JUMBOTRON + BRASS SLAB PEDESTAL === */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
+          {/* Left: Smoked-Glass Matchup Plaque + Cash & Vault Utility */}
+          <div className="lg:col-span-4 vault-glass rounded-2xl p-3 flex flex-col justify-between gap-2">
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-[9.5px] font-hud font-bold uppercase tracking-[0.2em] text-amber-300/90 truncate">
+                    {currentRival.roundTitle}
+                  </div>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    {currentRival.logoUrl && failedRivalLogo !== currentRival.logoUrl ? (
+                      <img
+                        src={currentRival.logoUrl}
+                        alt={currentRival.name}
+                        referrerPolicy="no-referrer"
+                        onError={() => setFailedRivalLogo(currentRival.logoUrl)}
+                        className="w-6 h-6 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
+                      />
+                    ) : (
+                      <span className="text-base leading-none shrink-0">
+                        {currentRival.mascotEmoji}
+                      </span>
+                    )}
+                    <h2 className="font-display text-sm sm:text-base text-white truncate">
+                      vs. {currentRival.name}
+                    </h2>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2 mt-0.5">
-                  {currentRival.logoUrl && failedRivalLogo !== currentRival.logoUrl ? (
-                    <img
-                      src={currentRival.logoUrl}
-                      alt={currentRival.name}
-                      referrerPolicy="no-referrer"
-                      onError={() => setFailedRivalLogo(currentRival.logoUrl)}
-                      className="w-6 h-6 object-contain shrink-0"
-                    />
-                  ) : (
-                    <span className="text-base leading-none shrink-0">
-                      {currentRival.mascotEmoji}
-                    </span>
-                  )}
-                  <h2 className="font-display text-sm sm:text-base text-white truncate">
-                    vs. {currentRival.name}
-                  </h2>
+
+                <div className="shrink-0 px-2.5 py-1 rounded-lg bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 text-slate-950 font-display text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_3px_10px_rgba(0,0,0,0.6)]">
+                  Q{quarter} / 4
                 </div>
               </div>
 
-              <div className="shrink-0 px-2.5 py-1 rounded-lg bg-gradient-to-b from-cyan-400 to-blue-500 text-slate-950 font-display text-xs sm:text-sm shadow">
-                Q{quarter} / 4
-              </div>
-            </div>
-
-            <div className="mt-2">
-              <div className="flex items-baseline justify-between text-xs font-hud">
-                <span className="text-slate-300">
-                  SCORE:{' '}
-                  <strong className="text-base sm:text-lg font-display text-amber-300">
-                    {quarterScore.toLocaleString()}
-                  </strong>
-                </span>
-                <span className="text-slate-400">
-                  TARGET:{' '}
-                  <strong className="text-white">{currentTarget.toLocaleString()}</strong>
-                </span>
-              </div>
-              <div className="mt-1 h-2.5 w-full rounded-full bg-slate-950 border border-white/15 overflow-hidden">
+              {/* Slim Inlaid Brass Matchup Progress Bar */}
+              <div className="mt-2 h-1.5 w-full rounded-full bg-black/75 border border-amber-200/20 overflow-hidden shadow-inner">
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-amber-400 to-emerald-400 transition-all duration-500"
+                  className="h-full rounded-full bg-gradient-to-r from-amber-600 via-amber-300 to-yellow-100 transition-all duration-500 shadow-[0_0_8px_rgba(251,191,36,0.75)]"
                   style={{ width: `${progressPct}%` }}
                 />
               </div>
+
+              {activeBossModifier && (
+                <div className="mt-1.5 rounded-lg bg-rose-950/80 border border-rose-400/45 px-2 py-1 text-[10px] text-rose-200 leading-snug shadow-inner">
+                  <strong className="text-rose-300 font-hud uppercase">
+                    🚨 Q4 BOSS ({activeBossModifier.name}):
+                  </strong>{' '}
+                  {activeBossModifier.description}
+                </div>
+              )}
             </div>
 
-            {activeBossModifier && (
-              <div className="mt-1.5 rounded-lg bg-rose-950/70 border border-rose-500/50 px-2 py-1 text-[10px] text-rose-200 leading-snug">
-                <strong className="text-rose-300 font-hud uppercase">
-                  🚨 Q4 BOSS ({activeBossModifier.name}):
-                </strong>{' '}
-                {activeBossModifier.description}
+            {/* Cash, Draw Pile & Compact Smoked-Glass Utility Strip */}
+            <div className="space-y-1.5">
+              <div className="grid grid-cols-2 gap-1.5">
+                <div className="rounded-xl border border-emerald-400/30 bg-emerald-950/45 px-2.5 py-1 flex items-center justify-between shadow-inner">
+                  <span className="text-[9px] font-hud font-bold uppercase tracking-wider text-emerald-300/90">
+                    Cash
+                  </span>
+                  <span className="font-display text-base text-emerald-300">${cash}</span>
+                </div>
+                <div className="rounded-xl border border-cyan-400/25 bg-black/45 px-2.5 py-1 flex items-center justify-between shadow-inner">
+                  <span className="text-[9px] font-hud font-bold uppercase tracking-wider text-cyan-300/90">
+                    Draw
+                  </span>
+                  <span className="font-display text-base text-white">
+                    {drawPile.length}
+                    <span className="text-[11px] text-slate-400">/{deck.length}</span>
+                  </span>
+                </div>
               </div>
-            )}
+
+              <div className="grid grid-cols-5 gap-1">
+                <button
+                  type="button"
+                  disabled={isScoring}
+                  onClick={() => setModalTab('deck')}
+                  className="vault-pill flex flex-col items-center justify-center py-1 rounded-lg hover:brightness-125 disabled:opacity-45 text-[8.5px] font-hud font-bold text-cyan-200 cursor-pointer disabled:cursor-not-allowed transition-all"
+                  title="Inspect My Deck"
+                >
+                  <Layers className="w-3.5 h-3.5 mb-0.5" />
+                  DECK
+                </button>
+                <button
+                  type="button"
+                  disabled={isScoring}
+                  onClick={() => setModalTab('playbook')}
+                  className="vault-pill flex flex-col items-center justify-center py-1 rounded-lg hover:brightness-125 disabled:opacity-45 text-[8.5px] font-hud font-bold text-amber-200 cursor-pointer disabled:cursor-not-allowed transition-all"
+                  title="View Combos & Refractors"
+                >
+                  <BookOpen className="w-3.5 h-3.5 mb-0.5" />
+                  COMBOS
+                </button>
+                <button
+                  type="button"
+                  disabled={isScoring}
+                  onClick={() => setShowBinder(true)}
+                  className="vault-pill flex flex-col items-center justify-center py-1 rounded-lg hover:brightness-125 disabled:opacity-45 text-[8.5px] font-hud font-bold text-emerald-200 cursor-pointer disabled:cursor-not-allowed transition-all"
+                  title={`2025-26 Topps Chrome Set Binder (${collectedCount}/300)`}
+                >
+                  <Sparkles className="w-3.5 h-3.5 mb-0.5" />
+                  SET
+                </button>
+                <button
+                  type="button"
+                  onClick={toggleSound}
+                  className="vault-pill flex flex-col items-center justify-center py-1 rounded-lg hover:brightness-125 text-[8.5px] font-hud font-bold text-slate-200 cursor-pointer transition-all"
+                  title="Toggle Sound"
+                >
+                  {soundOn ? (
+                    <Volume2 className="w-3.5 h-3.5 mb-0.5 text-cyan-300" />
+                  ) : (
+                    <VolumeX className="w-3.5 h-3.5 mb-0.5 text-slate-500" />
+                  )}
+                  SFX
+                </button>
+                <button
+                  type="button"
+                  onClick={returnToTitle}
+                  className="vault-pill flex flex-col items-center justify-center py-1 rounded-lg hover:border-rose-400/50 hover:text-rose-200 text-[8.5px] font-hud font-bold text-slate-300 cursor-pointer transition-all"
+                  title="Return to Title Screen"
+                >
+                  <Home className="w-3.5 h-3.5 mb-0.5" />
+                  MENU
+                </button>
+              </div>
+            </div>
           </div>
 
-          {/* Graded Slabs Trophy Shelf */}
-          <div className="lg:col-span-5 rounded-2xl border border-amber-400/25 bg-slate-900/75 px-3 py-2 flex flex-col justify-center">
+          {/* Center: Variation B — Sculpted Carbon-Fiber Arena Halo Points Jumbotron */}
+          <div className="lg:col-span-4 flex items-center justify-center">
+            <ArenaHaloJumbotron
+              score={quarterScore}
+              target={currentTarget}
+              quarter={quarter}
+              isScoring={isScoring}
+              lastPlaySlam={lastPlaySlam}
+            />
+          </div>
+
+          {/* Right: Illuminated Brushed-Brass & Acrylic Graded Slab Pedestal */}
+          <div className="lg:col-span-4 brass-pedestal relative rounded-2xl px-3 pt-2.5 pb-2 flex flex-col justify-between overflow-hidden">
             <div className="flex items-center justify-between mb-1 px-1">
-              <span className="text-[10px] font-hud font-bold uppercase tracking-[0.18em] text-amber-300">
-                GRADED SLAB SHELF ({slabs.length}/{MAX_SLABS})
+              <span className="text-[10px] font-hud font-bold uppercase tracking-[0.18em] text-amber-200">
+                GRADED SLAB PEDESTAL ({slabs.length}/{MAX_SLABS})
               </span>
-              <span className="text-[10px] font-hud text-slate-400">
-                PSA 10 / BGS 10 Relics
+              <span className="text-[9.5px] font-hud text-amber-200/65 uppercase tracking-wider">
+                PSA 10 / BGS 10
               </span>
             </div>
+
             {slabs.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 py-3 rounded-xl border border-dashed border-white/15 text-xs text-slate-400 font-hud">
-                <Sparkles className="w-4 h-4 text-amber-400/70" />
-                Buy Graded Slabs in the Hobby Shop between quarters!
+              <div className="flex items-center justify-center gap-2 py-3 px-2 rounded-xl border border-dashed border-amber-300/25 bg-black/30 text-[11px] text-amber-100/70 font-hud text-center">
+                <Sparkles className="w-4 h-4 text-amber-300/80 shrink-0" />
+                <span>Buy Graded Slabs in the Hobby Shop between quarters!</span>
               </div>
             ) : (
-              <div className="flex items-center gap-3 overflow-x-auto no-scrollbar py-3.5 px-3">
+              <div className="flex items-center gap-4 sm:gap-5 overflow-x-auto no-scrollbar py-5 px-4">
                 {slabs.map((slab) => (
                   <div key={slab.id} className="shrink-0">
                     <PsaSlab
@@ -919,91 +997,36 @@ export default function App() {
                 ))}
               </div>
             )}
-          </div>
 
-          {/* Right Controls & Cash */}
-          <div className="lg:col-span-3 rounded-2xl border border-white/15 bg-slate-900/85 p-2.5 flex flex-col justify-between gap-2">
-            <div className="flex items-center justify-between gap-2">
-              <div className="rounded-xl border border-emerald-400/35 bg-emerald-950/60 px-2.5 py-1 flex-1 text-center">
-                <div className="text-[9px] font-hud uppercase tracking-wider text-emerald-300">
-                  Hobby Cash
-                </div>
-                <div className="font-display text-lg text-emerald-300">${cash}</div>
-              </div>
-              <div className="rounded-xl border border-cyan-400/30 bg-slate-950/70 px-2.5 py-1 flex-1 text-center">
-                <div className="text-[9px] font-hud uppercase tracking-wider text-cyan-300">
-                  Draw Pile
-                </div>
-                <div className="font-display text-lg text-white">
-                  {drawPile.length}
-                  <span className="text-xs text-slate-400">/{deck.length}</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-5 gap-1">
-              <button
-                type="button"
-                disabled={isScoring}
-                onClick={() => setModalTab('deck')}
-                className="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-45 text-[9px] font-hud font-bold text-cyan-200 cursor-pointer disabled:cursor-not-allowed"
-                title="Inspect My Deck"
-              >
-                <Layers className="w-3.5 h-3.5 mb-0.5" />
-                DECK
-              </button>
-              <button
-                type="button"
-                disabled={isScoring}
-                onClick={() => setModalTab('playbook')}
-                className="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-45 text-[9px] font-hud font-bold text-amber-200 cursor-pointer disabled:cursor-not-allowed"
-                title="View Combos & Refractors"
-              >
-                <BookOpen className="w-3.5 h-3.5 mb-0.5" />
-                COMBOS
-              </button>
-              <button
-                type="button"
-                disabled={isScoring}
-                onClick={() => setShowBinder(true)}
-                className="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-800 hover:bg-slate-700 disabled:opacity-45 text-[9px] font-hud font-bold text-emerald-200 cursor-pointer disabled:cursor-not-allowed"
-                title={`2025-26 Topps Chrome Set Binder (${collectedCount}/300)`}
-              >
-                <Sparkles className="w-3.5 h-3.5 mb-0.5" />
-                SET
-              </button>
-              <button
-                type="button"
-                onClick={toggleSound}
-                className="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[9px] font-hud font-bold text-slate-200 cursor-pointer"
-                title="Toggle Sound"
-              >
-                {soundOn ? (
-                  <Volume2 className="w-3.5 h-3.5 mb-0.5 text-cyan-300" />
-                ) : (
-                  <VolumeX className="w-3.5 h-3.5 mb-0.5 text-slate-500" />
-                )}
-                SFX
-              </button>
-              <button
-                type="button"
-                onClick={returnToTitle}
-                className="flex flex-col items-center justify-center py-1 rounded-lg bg-slate-800 hover:bg-rose-900/70 text-[9px] font-hud font-bold text-slate-300 hover:text-white cursor-pointer"
-                title="Return to Title Screen"
-              >
-                <Home className="w-3.5 h-3.5 mb-0.5" />
-                MENU
-              </button>
-            </div>
+            {/* Illuminated Brushed-Brass Pedestal Base Rail */}
+            <div className="mt-1.5 h-[4px] w-full rounded-full brass-pedestal-base opacity-90" aria-hidden="true" />
           </div>
         </div>
 
-        {/* === CENTER HARDWOOD COURT & JUMBOTRON HUD === */}
-        <div className="relative rounded-2xl border border-amber-400/30 hardwood-surface px-2.5 sm:px-4 py-3 shadow-[inset_0_0_60px_rgba(0,0,0,0.65)] min-h-[175px] flex flex-col items-center justify-center overflow-hidden">
+        {/* === CENTER DARK LACQUERED HERRINGBONE HARDWOOD COURT === */}
+        <div className="relative rounded-2xl border border-amber-300/30 hardwood-surface px-2.5 sm:px-4 py-3.5 sm:py-4 shadow-[inset_0_0_75px_rgba(0,0,0,0.78),0_18px_40px_rgba(0,0,0,0.7)] min-h-[184px] flex flex-col items-center justify-center overflow-hidden">
           <CourtBackdrop />
 
-          {/* Glowing Jumbotron Combo & Multiplier Display */}
-          <div className="relative z-10 w-full max-w-2xl rounded-2xl border-2 border-cyan-400/40 bg-slate-950/90 backdrop-blur-md px-2.5 sm:px-4 py-2.5 shadow-[0_0_40px_rgba(56,189,248,0.2)] text-center">
+          {/* Floating Frosted Smoked-Glass Center-Court Combo & Scoring Banner */}
+          <div className="relative z-10 w-full max-w-2xl vault-glass rounded-2xl px-3 sm:px-5 py-2.5 sm:py-3 text-center overflow-hidden">
+            {/* Hairline Brushed-Brass Specular Accent Glow */}
+            <div
+              className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 h-[1.5px] w-2/3"
+              style={{
+                background:
+                  'linear-gradient(90deg, transparent, rgba(251,191,36,0.8), rgba(255,255,255,0.7), rgba(56,189,248,0.8), transparent)',
+              }}
+              aria-hidden="true"
+            />
+            <div
+              className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 h-[1.5px] w-1/2"
+              style={{
+                background:
+                  'linear-gradient(90deg, transparent, rgba(251,191,36,0.55), transparent)',
+              }}
+              aria-hidden="true"
+            />
+
             {scoring && currentStep ? (
               <div key={currentStep.id} className="animate-score-pulse">
                 <div className="text-[11px] font-hud font-bold uppercase tracking-[0.22em] text-amber-300">
@@ -1013,21 +1036,21 @@ export default function App() {
                     : ''}
                 </div>
                 <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 sm:gap-4">
-                  <div className="rounded-xl bg-cyan-950/80 border border-cyan-400/50 px-2 sm:px-3.5 py-1">
+                  <div className="rounded-xl bg-cyan-950/75 border border-cyan-400/50 px-2 sm:px-3.5 py-1 shadow-inner">
                     <div className="text-[9px] font-hud uppercase text-cyan-300">PTS</div>
                     <div className="font-display text-lg sm:text-3xl text-cyan-200">
                       {currentStep.runningPts}
                     </div>
                   </div>
-                  <div className="font-display text-base sm:text-2xl text-slate-400">×</div>
-                  <div className="rounded-xl bg-amber-950/80 border border-amber-400/50 px-2 sm:px-3.5 py-1">
+                  <div className="font-display text-base sm:text-2xl text-amber-200/70">×</div>
+                  <div className="rounded-xl bg-amber-950/75 border border-amber-400/50 px-2 sm:px-3.5 py-1 shadow-inner">
                     <div className="text-[9px] font-hud uppercase text-amber-300">MULT</div>
                     <div className="font-display text-lg sm:text-3xl text-amber-300">
                       {currentStep.runningMult.toFixed(2)}x
                     </div>
                   </div>
-                  <div className="font-display text-base sm:text-2xl text-slate-400">=</div>
-                  <div className="rounded-xl bg-emerald-950/80 border border-emerald-400/50 px-2 sm:px-3.5 py-1">
+                  <div className="font-display text-base sm:text-2xl text-amber-200/70">=</div>
+                  <div className="rounded-xl bg-emerald-950/75 border border-emerald-400/50 px-2 sm:px-3.5 py-1 shadow-inner">
                     <div className="text-[9px] font-hud uppercase text-emerald-300">PLAY SCORE</div>
                     <div className="font-display text-lg sm:text-3xl text-emerald-300">
                       {Math.round(currentStep.runningPts * currentStep.runningMult).toLocaleString()}
@@ -1036,7 +1059,7 @@ export default function App() {
                 </div>
 
                 {/* Live Play-by-Play Ticker */}
-                <div className="mt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-white/15 bg-slate-900 px-3 py-0.5 text-xs">
+                <div className="mt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-amber-200/20 bg-black/65 px-3 py-0.5 text-xs">
                   <span className="font-display text-amber-300">{currentStep.label}</span>
                   <span className="text-slate-300">{currentStep.detail}</span>
                   {currentStep.deltaPts !== undefined && (
@@ -1075,10 +1098,20 @@ export default function App() {
               </div>
             ) : previewCombo ? (
               <div>
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <span className="font-display text-lg sm:text-2xl tracking-wide bg-gradient-to-r from-amber-300 via-white to-cyan-300 bg-clip-text text-transparent">
+                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+                  <span className="font-display text-lg sm:text-2xl tracking-wide bg-gradient-to-b from-[#fff3c4] via-amber-300 to-amber-500 bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(251,191,36,0.35)]">
                     {previewCombo.name}
                   </span>
+                  <span className="inline-flex items-baseline gap-1.5 font-display text-lg sm:text-2xl">
+                    <span className="text-white">{previewCombo.basePts}</span>
+                    <span className="text-slate-400 text-base sm:text-lg">×</span>
+                    <span className="text-cyan-300 drop-shadow-[0_0_10px_rgba(56,189,248,0.5)]">
+                      {previewCombo.baseMult.toFixed(2)}x
+                    </span>
+                  </span>
+                </div>
+
+                <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
                   {(previewCombo.level ?? 1) > 1 && (
                     <span className="px-2 py-0.5 rounded-full bg-fuchsia-500/25 border border-fuchsia-400/60 text-[10px] font-hud font-bold text-fuchsia-200">
                       LV.{previewCombo.level}
@@ -1094,36 +1127,30 @@ export default function App() {
                       🛡️ BOSS COUNTERED!
                     </span>
                   )}
+                  <span className="text-[11px] font-hud font-bold text-emerald-300">
+                    ★ {synergyPreview.activeAbilityUids.size} Abilit
+                    {synergyPreview.activeAbilityUids.size === 1 ? 'y' : 'ies'} +{' '}
+                    {synergyPreview.activeSlabIds.size} Slab
+                    {synergyPreview.activeSlabIds.size === 1 ? '' : 's'} Active
+                  </span>
                 </div>
+
                 {synergyPreview.bossWarning && (
-                  <div className="mt-1 inline-block px-2.5 py-0.5 rounded-md bg-rose-950/90 border border-rose-500/70 text-[10.5px] font-hud font-bold text-rose-200">
+                  <div className="mt-1.5 inline-block px-2.5 py-0.5 rounded-md bg-rose-950/90 border border-rose-500/70 text-[10.5px] font-hud font-bold text-rose-200">
                     ⚠️ {synergyPreview.bossWarning}
                   </div>
                 )}
-                <div className="text-xs text-slate-300">{previewCombo.tagline}</div>
-                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2.5 text-xs sm:text-sm font-hud font-bold">
-                  <span className="px-2.5 py-0.5 rounded-lg bg-cyan-950/90 border border-cyan-400/40 text-cyan-200">
-                    BASE {previewCombo.basePts} PTS
-                  </span>
-                  <span className="text-slate-400">×</span>
-                  <span className="px-2.5 py-0.5 rounded-lg bg-amber-950/90 border border-amber-400/40 text-amber-200">
-                    {previewCombo.baseMult.toFixed(2)}x MULT
-                  </span>
-                  <span className="text-emerald-300 text-xs">
-                    • {synergyPreview.activeAbilityUids.size} Abilit
-                    {synergyPreview.activeAbilityUids.size === 1 ? 'y' : 'ies'} +{' '}
-                    {synergyPreview.activeSlabIds.size} Slab
-                    {synergyPreview.activeSlabIds.size === 1 ? '' : 's'} Active!
-                  </span>
+                <div className="text-[11px] sm:text-xs text-slate-300/90 mt-1">
+                  {previewCombo.tagline}
                 </div>
               </div>
             ) : (
               <div className="py-1">
-                <div className="font-display text-lg sm:text-2xl tracking-wider bg-gradient-to-r from-cyan-200 via-white to-amber-300 bg-clip-text text-transparent">
+                <div className="font-display text-lg sm:text-2xl tracking-wider bg-gradient-to-b from-[#fff5d6] via-amber-200 to-amber-400 bg-clip-text text-transparent drop-shadow-[0_2px_12px_rgba(251,191,36,0.3)]">
                   CHROME COURT
                 </div>
                 <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-                  Pick <strong className="text-white">1 to 5 NBA Cards</strong> below! Mix up different combos between possessions to ignite{' '}
+                  Pick <strong className="text-white">1 to 5 NBA Cards</strong> from the dock below! Mix up different combos between possessions to ignite{' '}
                   <span className="text-orange-300 font-semibold">🔥 ON FIRE (×1.25 MULT)</span>!
                 </p>
                 {lastPlaySlam !== null && (
@@ -1162,34 +1189,40 @@ export default function App() {
           )}
         </div>
 
-        {/* === ACTION BAR & PLAYER HAND === */}
-        <div className="rounded-2xl border border-white/10 bg-slate-900/75 backdrop-blur-md px-3 py-2.5 flex flex-col gap-2">
-          {/* Controls Strip */}
-          <div className="relative z-30 flex flex-wrap items-center justify-between gap-2.5">
+        {/* === CONCEPT 1 COURTSIDE BOTTOM DECK UI: BEVELED BUTTONS + BRUSHED-GUNMETAL CARD DOCK === */}
+        <div className="gunmetal-dock relative rounded-2xl px-2.5 sm:px-4 pt-3 pb-2.5 flex flex-col gap-2">
+          {/* Centered Tactile Controls Strip */}
+          <div className="relative z-30 flex flex-wrap items-center justify-center lg:justify-between gap-2.5">
+            {/* Left Smoked-Glass Pill Counters */}
             <div className="flex items-center gap-2">
-              <div className="flex items-center gap-2 rounded-xl bg-slate-950/90 border border-amber-400/35 px-3 py-1.5">
-                <span className="text-[10px] font-hud font-bold uppercase text-slate-400">
+              <div className="vault-pill flex items-center gap-2 rounded-full px-3.5 py-1.5">
+                <span className="text-[9.5px] font-hud font-bold uppercase tracking-wider text-slate-300">
                   Possessions
                 </span>
-                <span className="font-display text-lg text-amber-300">{possessionsLeft}</span>
-              </div>
-              <div className="flex items-center gap-2 rounded-xl bg-slate-950/90 border border-cyan-400/35 px-3 py-1.5">
-                <span className="text-[10px] font-hud font-bold uppercase text-slate-400">
-                  Subs Left
+                <span className="font-display text-base sm:text-lg text-amber-300 leading-none">
+                  {possessionsLeft}
                 </span>
-                <span className="font-display text-lg text-cyan-300">{subsLeft}</span>
+              </div>
+              <div className="vault-pill flex items-center gap-2 rounded-full px-3.5 py-1.5">
+                <span className="text-[9.5px] font-hud font-bold uppercase tracking-wider text-slate-300">
+                  Subs
+                </span>
+                <span className="font-display text-base sm:text-lg text-cyan-300 leading-none">
+                  {subsLeft}
+                </span>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            {/* Center Physical Beveled Brushed-Gold RUN PLAY! & Anodized Cyan SUB OUT */}
+            <div className="flex flex-wrap items-center justify-center gap-2.5">
               <button
                 type="button"
                 disabled={isScoring || selectedCards.length === 0 || possessionsLeft <= 0}
                 onClick={handleRunPlay}
-                className={`flex items-center gap-2 rounded-xl px-6 py-2 font-display text-sm sm:text-base tracking-wide transition-all ${
+                className={`flex items-center gap-2 rounded-xl px-6 sm:px-7 py-2.5 font-display text-sm sm:text-base tracking-wide transition-all ${
                   !isScoring && selectedCards.length > 0 && possessionsLeft > 0
-                    ? 'bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:brightness-110 text-slate-950 shadow-[0_0_25px_rgba(251,191,36,0.5)] cursor-pointer active:scale-95'
-                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    ? 'btn-bevel-gold cursor-pointer'
+                    : 'btn-bevel-disabled cursor-not-allowed'
                 }`}
               >
                 <Play className="w-4 h-4 fill-current" />
@@ -1200,27 +1233,28 @@ export default function App() {
                 type="button"
                 disabled={isScoring || selectedCards.length === 0 || subsLeft <= 0}
                 onClick={handleSubstitute}
-                className={`flex items-center gap-1.5 rounded-xl px-4 py-2 font-hud text-xs sm:text-sm font-bold uppercase tracking-wider transition-all ${
+                className={`flex items-center gap-1.5 rounded-xl px-5 py-2.5 font-display text-xs sm:text-sm tracking-wide uppercase transition-all ${
                   !isScoring && selectedCards.length > 0 && subsLeft > 0
-                    ? 'bg-cyan-500 hover:bg-cyan-400 text-slate-950 cursor-pointer active:scale-95'
-                    : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                    ? 'btn-bevel-cyan cursor-pointer'
+                    : 'btn-bevel-disabled cursor-not-allowed'
                 }`}
               >
                 <RefreshCw className="w-4 h-4" />
-                Sub Out ({selectedCards.length})
+                SUB OUT ({selectedCards.length})
               </button>
             </div>
 
+            {/* Right Smoked-Glass Sort & Clear Pills */}
             <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 onClick={() =>
                   setSortMode((m) => (m === 'position' ? 'rarity' : 'position'))
                 }
-                className="flex items-center gap-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 px-3 py-1.5 text-[11px] font-hud font-bold uppercase text-slate-200 cursor-pointer"
+                className="vault-pill flex items-center gap-1.5 rounded-full hover:brightness-125 px-3.5 py-2 text-[10.5px] font-hud font-bold uppercase tracking-wider text-slate-200 cursor-pointer transition-all"
               >
-                <ArrowUpDown className="w-3.5 h-3.5 text-cyan-300" />
-                Sort: {sortMode === 'position' ? 'POS (PG→C)' : 'CHROME'}
+                <ArrowUpDown className="w-3.5 h-3.5 text-amber-300" />
+                Sort: {sortMode === 'position' ? 'POS' : 'CHROME'}
               </button>
               {selectedUids.length > 0 && !isScoring && (
                 <button
@@ -1229,7 +1263,7 @@ export default function App() {
                     sfx.playCardSelect(false);
                     setSelectedUids([]);
                   }}
-                  className="rounded-lg bg-slate-800 hover:bg-slate-700 px-2.5 py-1.5 text-[11px] font-hud font-bold uppercase text-slate-300 cursor-pointer"
+                  className="vault-pill rounded-full hover:brightness-125 px-3 py-2 text-[10.5px] font-hud font-bold uppercase tracking-wider text-slate-300 hover:text-white cursor-pointer transition-all"
                 >
                   Clear
                 </button>
@@ -1240,39 +1274,46 @@ export default function App() {
           {/* Mobile swipe hint */}
           <div className="sm:hidden flex items-center justify-between px-1 text-[10px] font-hud uppercase tracking-wider text-slate-400">
             <span>Tap cards to build lineup ({selectedCards.length}/5)</span>
-            <span className="text-cyan-300">Swipe hand →</span>
+            <span className="text-amber-300">Swipe dock →</span>
           </div>
 
-          {/* Hand of Topps Chrome Cards — Swipeable tray on iPhone, wrapped on iPad, single row on Desktop <= 7 */}
-          <div
-            className={`pt-8 pb-2 flex flex-nowrap overflow-x-auto no-scrollbar snap-x snap-mandatory sm:flex-wrap sm:overflow-visible ${
-              sortedHand.length <= HAND_SIZE ? 'xl:flex-nowrap' : ''
-            } items-end justify-start sm:justify-center gap-x-2.5 gap-y-9 min-h-[262px] sm:min-h-[274px] px-1 sm:px-0`}
-          >
-            {sortedHand.map((card) => (
-              <div key={card.uid} className="shrink-0 snap-center">
-                <ChromeCard
-                  card={card}
-                  selected={selectedUids.includes(card.uid)}
-                  abilityActive={synergyPreview.activeAbilityUids.has(card.uid)}
-                  disabled={isScoring}
-                  onClick={() => toggleSelectCard(card.uid)}
-                />
-              </div>
-            ))}
+          {/* Brushed-Gunmetal Card Dock Cradling the Hand */}
+          <div className="relative">
+            {/* Recessed Dark Metallic Gunmetal Dock Base Rail */}
+            <div
+              className="gunmetal-dock-rail pointer-events-none absolute inset-x-0 bottom-0 h-16 rounded-xl"
+              aria-hidden="true"
+            />
+            <div
+              className={`relative z-10 pt-11 pb-5 sm:pt-8 sm:pb-2.5 flex flex-nowrap overflow-x-auto no-scrollbar snap-x snap-mandatory sm:flex-wrap sm:overflow-visible ${
+                sortedHand.length <= HAND_SIZE ? 'xl:flex-nowrap' : ''
+              } items-end justify-start sm:justify-center gap-x-2.5 gap-y-9 min-h-[262px] sm:min-h-[274px] px-1.5 sm:px-2`}
+            >
+              {sortedHand.map((card) => (
+                <div key={card.uid} className="shrink-0 snap-center">
+                  <ChromeCard
+                    card={card}
+                    selected={selectedUids.includes(card.uid)}
+                    abilityActive={synergyPreview.activeAbilityUids.has(card.uid)}
+                    disabled={isScoring}
+                    onClick={() => toggleSelectCard(card.uid)}
+                  />
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </div>
 
       {/* === QUARTER CLEAR OVERLAY === */}
       {phase === 'quarter_clear' && quarterPayout && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
-          <div className="my-auto w-full max-w-md rounded-2xl border-2 border-amber-400/60 bg-[#0b1224] p-6 text-center shadow-[0_0_60px_rgba(251,191,36,0.3)] animate-card-pop">
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/85 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
+          <div className="vault-glass my-auto w-full max-w-md rounded-2xl border-2 border-amber-300/60 p-6 text-center shadow-[0_0_70px_rgba(251,191,36,0.3)] animate-card-pop">
             <div className="text-4xl mb-2">🏀🔥</div>
             <div className="text-xs font-hud font-bold uppercase tracking-[0.25em] text-cyan-300">
               {currentRival.name} • QUARTER {quarter}
             </div>
-            <h2 className="font-display text-3xl bg-gradient-to-r from-amber-300 via-white to-emerald-300 bg-clip-text text-transparent mt-1">
+            <h2 className="font-display text-3xl bg-gradient-to-r from-amber-200 via-white to-emerald-300 bg-clip-text text-transparent mt-1">
               QUARTER VICTORY!
             </h2>
             <p className="text-sm text-slate-300 mt-1">
@@ -1280,7 +1321,7 @@ export default function App() {
               <strong className="text-amber-300">{quarterScore.toLocaleString()} PTS</strong>!
             </p>
 
-            <div className="mt-5 rounded-xl border border-white/10 bg-slate-900/90 p-4 space-y-2 text-sm">
+            <div className="mt-5 rounded-xl border border-amber-200/15 bg-black/55 p-4 space-y-2 text-sm">
               <div className="flex justify-between text-slate-300">
                 <span>Quarter Win Payout</span>
                 <span className="font-hud font-bold text-emerald-300">
@@ -1322,7 +1363,7 @@ export default function App() {
             <button
               type="button"
               onClick={enterHobbyShop}
-              className="mt-5 w-full py-3.5 rounded-xl bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-400 hover:brightness-110 font-display text-base text-slate-950 shadow-[0_0_25px_rgba(251,191,36,0.45)] cursor-pointer transition-transform active:scale-95"
+              className="btn-bevel-gold mt-5 w-full py-3.5 rounded-xl font-display text-base cursor-pointer transition-all"
             >
               VISIT HOBBY SHOP &amp; RIP PACKS →
             </button>
@@ -1332,8 +1373,8 @@ export default function App() {
 
       {/* === CHAMPIONSHIP VICTORY OVERLAY === */}
       {phase === 'victory' && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/92 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
-          <div className="my-auto w-full max-w-lg rounded-2xl border-2 border-amber-300 bg-[#0b1224] p-5 sm:p-7 text-center shadow-[0_0_80px_rgba(251,191,36,0.45)] animate-card-pop">
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
+          <div className="vault-glass my-auto w-full max-w-lg rounded-2xl border-2 border-amber-300 p-5 sm:p-7 text-center shadow-[0_0_80px_rgba(251,191,36,0.45)] animate-card-pop">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-400/20 border-2 border-amber-300 mb-3">
               <Trophy className="w-9 h-9 text-amber-300" />
             </div>
@@ -1347,7 +1388,7 @@ export default function App() {
               You defeated the <strong className="text-white">{currentRival.name}</strong> and hoisted the Topps Chrome Championship Trophy!
             </p>
 
-            <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 rounded-xl border border-white/10 bg-slate-900/90 p-3 sm:p-4">
+            <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 rounded-xl border border-amber-200/15 bg-black/55 p-3 sm:p-4">
               <div className="min-w-0">
                 <div className="text-[10px] font-hud uppercase text-slate-400">Best Play</div>
                 <div className="font-display text-sm sm:text-xl text-cyan-300 truncate">
@@ -1370,7 +1411,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleStartGame(mode)}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-300 hover:brightness-110 font-display text-slate-950 cursor-pointer"
+                className="btn-bevel-gold flex items-center gap-2 px-6 py-3 rounded-xl font-display cursor-pointer transition-all"
               >
                 <RotateCcw className="w-4 h-4" />
                 RUN IT BACK!
@@ -1378,7 +1419,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={returnToTitle}
-                className="px-6 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 font-hud font-bold uppercase text-slate-200 cursor-pointer"
+                className="vault-pill px-6 py-3 rounded-xl hover:brightness-125 font-hud font-bold uppercase text-slate-200 cursor-pointer transition-all"
               >
                 Main Menu
               </button>
@@ -1389,8 +1430,8 @@ export default function App() {
 
       {/* === GAME OVER OVERLAY === */}
       {phase === 'gameover' && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/90 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
-          <div className="my-auto w-full max-w-md rounded-2xl border border-rose-500/50 bg-[#0b1224] p-6 text-center shadow-2xl animate-card-pop">
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
+          <div className="vault-glass my-auto w-full max-w-md rounded-2xl border border-rose-500/50 p-6 text-center shadow-2xl animate-card-pop">
             <div className="text-4xl mb-2">🚨🏀</div>
             <div className="text-xs font-hud font-bold uppercase tracking-[0.22em] text-rose-400">
               FINAL BUZZER • {currentRival.name} Q{quarter}
@@ -1402,7 +1443,7 @@ export default function App() {
               Grab more Refractors, Playbook Drills &amp; Graded Slabs on the next run!
             </p>
 
-            <div className="mt-4 rounded-xl bg-slate-900 border border-white/10 p-3 flex justify-around text-center">
+            <div className="mt-4 rounded-xl bg-black/55 border border-white/10 p-3 flex justify-around text-center">
               <div>
                 <div className="text-[10px] font-hud uppercase text-slate-400">Best Play</div>
                 <div className="font-display text-lg text-cyan-300">
@@ -1421,7 +1462,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => handleStartGame(mode)}
-                className="flex items-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-cyan-400 to-amber-400 hover:brightness-110 font-display text-slate-950 cursor-pointer"
+                className="btn-bevel-gold flex items-center gap-2 px-6 py-3 rounded-xl font-display cursor-pointer transition-all"
               >
                 <RotateCcw className="w-4 h-4" />
                 PLAY AGAIN
@@ -1429,7 +1470,7 @@ export default function App() {
               <button
                 type="button"
                 onClick={returnToTitle}
-                className="px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 font-hud font-bold uppercase text-slate-200 cursor-pointer"
+                className="vault-pill px-5 py-3 rounded-xl hover:brightness-125 font-hud font-bold uppercase text-slate-200 cursor-pointer transition-all"
               >
                 Title Screen
               </button>
