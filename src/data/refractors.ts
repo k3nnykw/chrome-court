@@ -1,0 +1,142 @@
+import { RefractorInfo, RefractorTier } from '../types/game';
+
+export const REFRACTOR_ORDER: RefractorTier[] = [
+  'base',
+  'refractor',
+  'prism',
+  'green',
+  'blue_wave',
+  'gold',
+  'red',
+  'superfractor',
+];
+
+export const REFRACTORS: Record<RefractorTier, RefractorInfo> = {
+  base: {
+    id: 'base',
+    name: 'Base Chrome',
+    shortName: 'CHROME',
+    bonusPts: 0,
+    bonusMult: 0,
+    description: 'Classic Topps Chrome metallic finish.',
+    badgeColor: 'bg-slate-600 text-slate-100 border-slate-400',
+    borderGradient: 'from-slate-300 via-white to-slate-400',
+    foilClass: 'foil-base',
+    upgradeCost: 4,
+    tierIndex: 0,
+  },
+  refractor: {
+    id: 'refractor',
+    name: 'Refractor',
+    shortName: 'REFRACTOR',
+    bonusPts: 15,
+    bonusMult: 0.5,
+    description: '+15 PTS & +0.5x Mult. Classic rainbow prism shine.',
+    badgeColor: 'bg-gradient-to-r from-cyan-500 via-fuchsia-500 to-amber-400 text-slate-950 border-white',
+    borderGradient: 'from-cyan-300 via-fuchsia-300 to-amber-300',
+    foilClass: 'foil-refractor',
+    upgradeCost: 5,
+    tierIndex: 1,
+  },
+  prism: {
+    id: 'prism',
+    name: 'Prism Refractor',
+    shortName: 'PRISM',
+    bonusPts: 20,
+    bonusMult: 1.0,
+    description: '+20 PTS & +1.0x Mult. Geometric shattered holo sheen.',
+    badgeColor: 'bg-gradient-to-r from-sky-400 via-indigo-400 to-pink-400 text-slate-950 border-sky-200',
+    borderGradient: 'from-sky-300 via-white to-pink-300',
+    foilClass: 'foil-prism',
+    upgradeCost: 6,
+    tierIndex: 2,
+  },
+  green: {
+    id: 'green',
+    name: 'Green Refractor',
+    shortName: 'GREEN /99',
+    serialMax: 99,
+    bonusPts: 30,
+    bonusMult: 1.0,
+    bonusCash: 2,
+    description: '+30 PTS, +1.0x Mult & +$2 Hobby Cash when played.',
+    badgeColor: 'bg-emerald-500 text-slate-950 border-emerald-200',
+    borderGradient: 'from-emerald-300 via-green-400 to-teal-300',
+    foilClass: 'foil-green',
+    upgradeCost: 8,
+    tierIndex: 3,
+  },
+  blue_wave: {
+    id: 'blue_wave',
+    name: 'Purple Wave Refractor',
+    shortName: 'PURPLE WAVE /75',
+    serialMax: 75,
+    bonusPts: 30,
+    bonusMult: 1.5,
+    extraDraw: 1,
+    description: '+30 PTS, +1.5x Mult & draws +1 extra card after play.',
+    badgeColor: 'bg-purple-500 text-white border-fuchsia-300',
+    borderGradient: 'from-violet-300 via-purple-500 to-fuchsia-400',
+    foilClass: 'foil-blue-wave',
+    upgradeCost: 10,
+    tierIndex: 4,
+  },
+  gold: {
+    id: 'gold',
+    name: 'Gold Refractor',
+    shortName: 'GOLD /50',
+    serialMax: 50,
+    bonusPts: 40,
+    bonusMult: 2.25,
+    description: '+40 PTS & +2.25x Mult. Iconic 24K Hobby Gold!',
+    badgeColor: 'bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-500 text-slate-950 border-yellow-100',
+    borderGradient: 'from-yellow-200 via-amber-400 to-yellow-600',
+    foilClass: 'foil-gold',
+    upgradeCost: 14,
+    tierIndex: 5,
+  },
+  red: {
+    id: 'red',
+    name: 'Red Refractor',
+    shortName: 'RED /5',
+    serialMax: 5,
+    bonusPts: 45,
+    bonusMult: 2.75,
+    retrigger: true,
+    description: '+45 PTS, +2.75x Mult & retriggers card stats + ability + per-card slabs!',
+    badgeColor: 'bg-gradient-to-r from-red-500 via-rose-500 to-orange-500 text-white border-red-200',
+    borderGradient: 'from-red-400 via-rose-500 to-amber-400',
+    foilClass: 'foil-red',
+    upgradeCost: 18,
+    tierIndex: 6,
+  },
+  superfractor: {
+    id: 'superfractor',
+    name: 'Superfractor',
+    shortName: '1/1 SUPER',
+    serialMax: 1,
+    bonusPts: 75,
+    bonusMult: 4.5,
+    multFactor: 1.5,
+    bonusCash: 3,
+    retrigger: true,
+    description: 'GRAIL 1/1! +75 PTS, +4.5x, ×1.5 MULT, +$3 Cash & full Retrigger!',
+    badgeColor: 'bg-gradient-to-r from-yellow-200 via-amber-400 to-yellow-200 text-slate-950 border-white shadow-[0_0_12px_rgba(251,191,36,0.9)]',
+    borderGradient: 'from-yellow-100 via-amber-400 to-yellow-200',
+    foilClass: 'foil-superfractor',
+    upgradeCost: 0,
+    tierIndex: 7,
+  },
+};
+
+export function getNextRefractorTier(current: RefractorTier): RefractorTier | null {
+  const idx = REFRACTOR_ORDER.indexOf(current);
+  if (idx < 0 || idx >= REFRACTOR_ORDER.length - 1) return null;
+  return REFRACTOR_ORDER[idx + 1];
+}
+
+export function rollSerialNumber(tier: RefractorTier): number | undefined {
+  const max = REFRACTORS[tier].serialMax;
+  if (!max) return undefined;
+  return Math.floor(Math.random() * max) + 1;
+}
