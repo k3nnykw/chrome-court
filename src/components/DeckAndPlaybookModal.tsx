@@ -1,8 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X, BookOpen, Layers } from 'lucide-react';
 import { REFRACTORS, REFRACTOR_ORDER } from '../data/refractors';
 import { ALL_PLAY_COMBOS, getScaledCombo } from '../engine/scoring';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { CardInstance, ComboLevels, Position } from '../types/game';
+import { sfx } from '../utils/sound';
 import { ChromeCard } from './ChromeCard';
 
 interface DeckAndPlaybookModalProps {
@@ -23,6 +25,8 @@ export const DeckAndPlaybookModal: React.FC<DeckAndPlaybookModalProps> = ({
   onClose,
 }) => {
   const [tab, setTab] = useState<'deck' | 'playbook'>(initialTab);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(dialogRef, true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -32,15 +36,24 @@ export const DeckAndPlaybookModal: React.FC<DeckAndPlaybookModalProps> = ({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
-  const sortedDeck = [...deck].sort((a, b) => {
-    const tierDiff = REFRACTORS[b.refractor].tierIndex - REFRACTORS[a.refractor].tierIndex;
-    if (tierDiff !== 0) return tierDiff;
-    return POS_ORDER[a.template.position] - POS_ORDER[b.template.position];
-  });
+  const sortedDeck = useMemo(
+    () =>
+      [...deck].sort((a, b) => {
+        const tierDiff = REFRACTORS[b.refractor].tierIndex - REFRACTORS[a.refractor].tierIndex;
+        if (tierDiff !== 0) return tierDiff;
+        return POS_ORDER[a.template.position] - POS_ORDER[b.template.position];
+      }),
+    [deck]
+  );
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md modal-safe-backdrop"
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Deck and Playbook"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 backdrop-blur-md modal-safe-backdrop outline-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -51,7 +64,11 @@ export const DeckAndPlaybookModal: React.FC<DeckAndPlaybookModalProps> = ({
           <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 min-w-0">
             <button
               type="button"
-              onClick={() => setTab('deck')}
+              aria-pressed={tab === 'deck'}
+              onClick={() => {
+                sfx.playButtonClick('ui');
+                setTab('deck');
+              }}
               className={`flex items-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-xl font-hud text-xs sm:text-sm font-bold uppercase cursor-pointer ${
                 tab === 'deck'
                   ? 'bg-cyan-400 text-slate-950'
@@ -63,7 +80,11 @@ export const DeckAndPlaybookModal: React.FC<DeckAndPlaybookModalProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setTab('playbook')}
+              aria-pressed={tab === 'playbook'}
+              onClick={() => {
+                sfx.playButtonClick('ui');
+                setTab('playbook');
+              }}
               className={`flex items-center gap-1.5 px-2.5 sm:px-4 py-2 rounded-xl font-hud text-xs sm:text-sm font-bold uppercase cursor-pointer ${
                 tab === 'playbook'
                   ? 'bg-amber-400 text-slate-950'
@@ -77,7 +98,10 @@ export const DeckAndPlaybookModal: React.FC<DeckAndPlaybookModalProps> = ({
 
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              sfx.playButtonClick('ui');
+              onClose();
+            }}
             className="p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer shrink-0"
             aria-label="Close"
           >
@@ -110,7 +134,7 @@ export const DeckAndPlaybookModal: React.FC<DeckAndPlaybookModalProps> = ({
                           : 'opacity-45 grayscale-[30%]'
                       }`}
                     >
-                      <ChromeCard card={card} compact />
+                      <ChromeCard card={card} compact lazyImage />
                     </div>
                   );
                 })}

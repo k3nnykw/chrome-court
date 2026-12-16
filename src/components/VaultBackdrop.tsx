@@ -1,31 +1,44 @@
 import React from 'react';
-import { ArenaAtmosphereCanvas } from './ArenaAtmosphereCanvas';
+import { Arena3DStage, ComboPulseEvent, SlamEvent } from './Arena3DStage';
 
 interface VaultBackdropProps {
-  /** Subtle extra dimming for dense shopping interfaces while keeping herringbone floor luminous */
   dimmed?: boolean;
+  intense?: boolean;
+  paused?: boolean;
+  accentHex?: string;
+  slamEvent?: SlamEvent | null;
+  comboPulseEvent?: ComboPulseEvent | null;
 }
 
-export const VaultBackdrop: React.FC<VaultBackdropProps> = ({ dimmed = false }) => {
-  return (
+/**
+ * Shared Live 3D WebGL2 Championship Vault Stage for Title Screen & Hobby Shop.
+ * Replaces static image backdrops with real-time dynamic lighting, reflective hardwood,
+ * volumetric spotlights, and 3D atmospheric bokeh dust.
+ */
+export const VaultBackdrop: React.FC<VaultBackdropProps> = React.memo(
+  ({
+    dimmed = false,
+    intense = false,
+    paused = false,
+    accentHex = '#f5c969',
+    slamEvent = null,
+    comboPulseEvent = null,
+  }) => (
     <>
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <img
-          src="./assets/title-vault-bg.webp"
-          alt=""
-          fetchPriority="high"
-          className={`h-full w-full object-cover object-center ${dimmed ? 'opacity-90' : ''}`}
-        />
+      <Arena3DStage
+        mode="vault"
+        intense={intense}
+        paused={paused}
+        accentHex={accentHex}
+        slamEvent={slamEvent}
+        comboPulseEvent={comboPulseEvent}
+      />
+      {dimmed && (
         <div
-          className="absolute inset-0"
-          style={{
-            background: dimmed
-              ? 'linear-gradient(180deg, rgba(6,5,5,0.48) 0%, rgba(6,5,5,0.28) 48%, rgba(5,4,4,0.62) 100%)'
-              : 'linear-gradient(180deg, rgba(6,5,5,0.34) 0%, rgba(6,5,5,0.12) 48%, rgba(5,4,4,0.42) 100%)',
-          }}
+          className="pointer-events-none fixed inset-0 z-[3] bg-black/38"
+          aria-hidden="true"
         />
-      </div>
-      <ArenaAtmosphereCanvas />
+      )}
     </>
-  );
-};
+  )
+);

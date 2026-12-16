@@ -1,9 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, ChevronLeft, ChevronRight, Lock, Search, Sparkles, X } from 'lucide-react';
 import { MODERN_PLAYERS, TOTAL_SET_CARDS } from '../data/players';
 import { REFRACTORS } from '../data/refractors';
 import { NBA_TEAMS } from '../data/teams';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { CardInstance, CollectionBinder, PlayerTemplate } from '../types/game';
+import { sfx } from '../utils/sound';
 import { ChromeCard } from './ChromeCard';
 
 function normalizeSearch(str: string): string {
@@ -11,6 +13,25 @@ function normalizeSearch(str: string): string {
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')
     .toLowerCase();
+}
+
+// Lazily built O(1) normalized search index across all 300 players — 0ms cost on Binder open!
+let cachedSearchIndex: Map<string, string> | null = null;
+function getPlayerSearchIndex(): Map<string, string> {
+  if (!cachedSearchIndex) {
+    cachedSearchIndex = new Map<string, string>(
+      MODERN_PLAYERS.map((p) => {
+        const numStr = p.cardNumber ? `#${p.cardNumber}` : '';
+        return [
+          p.id,
+          normalizeSearch(
+            `${p.name} ${p.teamName} ${p.teamShort} ${p.playstyle} ${numStr} ${p.cardNumber ?? ''}`
+          ),
+        ];
+      })
+    );
+  }
+  return cachedSearchIndex;
 }
 
 interface CollectionBinderModalProps {
@@ -29,9 +50,14 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
   const [filter, setFilter] = useState<BinderFilter>('all');
   const [teamFilter, setTeamFilter] = useState<string>('ALL');
   const [query, setQuery] = useState('');
+  const deferredQuery = useDeferredValue(query);
   const [page, setPage] = useState(0);
   const [inspectedCard, setInspectedCard] = useState<CardInstance | null>(null);
   const [failedLogoUrls, setFailedLogoUrls] = useState<Set<string>>(() => new Set());
+  const binderDialogRef = useRef<HTMLDivElement | null>(null);
+  const inspectorDialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(binderDialogRef, true);
+  useDialogFocus(inspectorDialogRef, Boolean(inspectedCard));
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -70,7 +96,8 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
   }, [binder]);
 
   const filteredPlayers = useMemo(() => {
-    const q = normalizeSearch(query.trim());
+    const q = normalizeSearch(deferredQuery.trim());
+    const searchIndex = q ? getPlayerSearchIndex() : null;
     return MODERN_PLAYERS.filter((p) => {
       const owned = Boolean(binder[p.id]);
       if (filter === 'collected' && !owned) return false;
@@ -79,16 +106,13 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
       if (filter === 'legends' && !p.isLegend) return false;
       if (filter === 'scans' && !p.cardArtUrl) return false;
       if (teamFilter !== 'ALL' && p.teamShort !== teamFilter) return false;
-      if (q) {
-        const numStr = p.cardNumber ? `#${p.cardNumber}` : '';
-        const haystack = normalizeSearch(
-          `${p.name} ${p.teamName} ${p.teamShort} ${p.playstyle} ${numStr} ${p.cardNumber ?? ''}`
-        );
+      if (q && searchIndex) {
+        const haystack = searchIndex.get(p.id) ?? '';
         if (!haystack.includes(q)) return false;
       }
       return true;
     });
-  }, [binder, filter, teamFilter, query]);
+  }, [binder, filter, teamFilter, deferredQuery]);
 
   const totalPages = Math.max(1, Math.ceil(filteredPlayers.length / PAGE_SIZE));
   const safePage = Math.min(page, totalPages - 1);
@@ -99,18 +123,33 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
     setPage(0);
   };
 
-  const buildPreviewInstance = (p: PlayerTemplate): CardInstance => {
-    const entry = binder[p.id];
-    const tier = entry?.bestRefractor ?? 'base';
-    return {
-      uid: `binder_${p.id}`,
-      templateId: p.id,
-      template: p,
-      refractor: tier,
-      serialNumber: REFRACTORS[tier].serialMax ? 1 : undefined,
-      bonusPermanentPts: 0,
-    };
-  };
+  const previewMap = useMemo(() => {
+    const map = new Map<string, CardInstance>();
+    for (const p of MODERN_PLAYERS) {
+      const entry = binder[p.id];
+      if (!entry) continue;
+      const tier = entry.bestRefractor;
+      map.set(`binder_${p.id}`, {
+        uid: `binder_${p.id}`,
+        templateId: p.id,
+        template: p,
+        refractor: tier,
+        serialNumber: REFRACTORS[tier].serialMax ? 1 : undefined,
+        bonusPermanentPts: 0,
+      });
+    }
+    return map;
+  }, [binder]);
+
+  const handleInspectBinderCard = useCallback(
+    (uid: string) => {
+      const card = previewMap.get(uid);
+      if (!card) return;
+      sfx.playCardSelect(true);
+      setInspectedCard(card);
+    },
+    [previewMap]
+  );
 
   const teamOptions = useMemo(
     () => Object.values(NBA_TEAMS).sort((a, b) => a.teamName.localeCompare(b.teamName)),
@@ -120,6 +159,8 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
   return (
     <>
       <div
+        ref={binderDialogRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label="2025-26 Topps Chrome Set Binder"
@@ -127,7 +168,7 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
         aria-hidden={Boolean(inspectedCard) || undefined}
         className={`fixed inset-0 z-50 flex items-center justify-center bg-black/88 ${
           inspectedCard ? '' : 'backdrop-blur-md'
-        } modal-safe-backdrop`}
+        } modal-safe-backdrop outline-none`}
         onClick={onClose}
       >
         <div
@@ -158,7 +199,10 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
 
               <button
                 type="button"
-                onClick={onClose}
+                onClick={() => {
+                  sfx.playButtonClick('ui');
+                  onClose();
+                }}
                 className="vault-pill rounded-lg hover:brightness-125 p-2 text-slate-200 cursor-pointer shrink-0 transition-all"
                 aria-label="Close Binder"
               >
@@ -172,7 +216,7 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
               <div className="px-4 sm:px-6 py-2.5 bg-black/45 border-b border-amber-200/15">
                 <div className="h-2.5 w-full rounded-full bg-black/80 overflow-hidden border border-amber-200/20 mb-2">
                   <div
-                    className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-amber-300 to-emerald-400 transition-all duration-500"
+                    className="h-full rounded-full bg-gradient-to-r from-cyan-400 via-amber-300 to-emerald-400 transition-all motion-reduce:transition-none duration-500"
                     style={{ width: `${stats.collected === 0 ? 0 : Math.max(2, stats.pct)}%` }}
                   />
                 </div>
@@ -213,7 +257,11 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
                     <button
                       key={key}
                       type="button"
-                      onClick={() => handleFilterChange(key)}
+                      aria-pressed={filter === key}
+                      onClick={() => {
+                        sfx.playButtonClick('ui');
+                        handleFilterChange(key);
+                      }}
                       className={`px-2.5 py-1 rounded-lg text-[11px] font-hud font-bold uppercase tracking-wider cursor-pointer transition-all ${
                         filter === key
                           ? 'btn-bevel-gold !border'
@@ -247,6 +295,7 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
                     <Search className="w-3.5 h-3.5 text-amber-200/70 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
                       type="text"
+                      aria-label="Search cards by player or card number"
                       value={query}
                       onChange={(e) => {
                         setQuery(e.target.value);
@@ -273,14 +322,15 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
                   <div className="flex flex-wrap justify-center gap-4">
                     {pagePlayers.map((p) => {
                       const entry = binder[p.id];
-                      if (entry) {
-                        const preview = buildPreviewInstance(p);
+                      const preview = entry ? previewMap.get(`binder_${p.id}`) : undefined;
+                      if (entry && preview) {
                         return (
                           <div key={p.id} className="relative flex flex-col items-center">
                             <ChromeCard
                               card={preview}
                               compact
-                              onClick={() => setInspectedCard(preview)}
+                              lazyImage
+                              onSelectCard={handleInspectBinderCard}
                             />
                             <div className="mt-1 flex items-center gap-1.5 text-[10px] font-hud text-slate-300">
                               <span className="text-amber-200 font-bold">#{p.cardNumber}</span>
@@ -362,7 +412,10 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
               <button
                 type="button"
                 disabled={safePage === 0}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
+                onClick={() => {
+                  sfx.playButtonClick('ui');
+                  setPage((p) => Math.max(0, p - 1));
+                }}
                 className="vault-pill inline-flex items-center gap-1 rounded-full hover:brightness-125 disabled:opacity-40 disabled:cursor-not-allowed px-3 sm:px-3.5 py-1.5 text-xs font-hud font-bold text-slate-100 cursor-pointer transition-all shrink-0"
               >
                 <ChevronLeft className="w-4 h-4" />
@@ -377,7 +430,10 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
               <button
                 type="button"
                 disabled={safePage >= totalPages - 1}
-                onClick={() => setPage((p) => Math.min(totalPages - 1, p + 1))}
+                onClick={() => {
+                  sfx.playButtonClick('ui');
+                  setPage((p) => Math.min(totalPages - 1, p + 1));
+                }}
                 className="vault-pill inline-flex items-center gap-1 rounded-full hover:brightness-125 disabled:opacity-40 disabled:cursor-not-allowed px-3 sm:px-3.5 py-1.5 text-xs font-hud font-bold text-slate-100 cursor-pointer transition-all shrink-0"
               >
                 <span>Next<span className="hidden sm:inline"> Page</span></span>
@@ -391,10 +447,12 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
       {/* Full-Size 3D Holo Card Inspector (true top-level viewport sibling outside any backdrop-filter!) */}
       {inspectedCard && (
         <div
+          ref={inspectorDialogRef}
+          tabIndex={-1}
           role="dialog"
           aria-modal="true"
           aria-label={`Inspect ${inspectedCard.template.name}`}
-          className="fixed inset-0 z-60 flex items-start justify-center bg-black/85 backdrop-blur-sm modal-safe-backdrop overflow-y-auto"
+          className="fixed inset-0 z-60 flex items-start justify-center bg-black/85 backdrop-blur-sm modal-safe-backdrop overflow-y-auto outline-none"
           onClick={() => setInspectedCard(null)}
         >
           <div
@@ -403,7 +461,10 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
           >
             <button
               type="button"
-              onClick={() => setInspectedCard(null)}
+              onClick={() => {
+                sfx.playButtonClick('ui');
+                setInspectedCard(null);
+              }}
               className="vault-pill absolute top-3 right-3 rounded-lg hover:brightness-125 p-1.5 text-slate-200 cursor-pointer"
               aria-label="Close Inspector"
             >

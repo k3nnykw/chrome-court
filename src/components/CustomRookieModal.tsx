@@ -1,8 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { X, Sparkles, Trash2, Upload } from 'lucide-react';
 import { buildCustomRookieTemplate } from '../engine/scoring';
+import { useDialogFocus } from '../hooks/useDialogFocus';
 import { CardInstance, CustomRookieConfig, Playstyle, Position } from '../types/game';
 import { MAX_SAVED_ROOKIES } from '../utils/storage';
+import { sfx } from '../utils/sound';
 import { ChromeCard } from './ChromeCard';
 
 interface CustomRookieModalProps {
@@ -80,6 +82,13 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
   const [colorIdx, setColorIdx] = useState(0);
   const [photoDataUrl, setPhotoDataUrl] = useState<string | undefined>(undefined);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  const dialogRef = useRef<HTMLDivElement | null>(null);
+  const nameInputId = useId();
+  const jerseyInputId = useId();
+  const positionGroupId = useId();
+  const playstyleGroupId = useId();
+  const colorwayGroupId = useId();
+  useDialogFocus(dialogRef, true);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -156,7 +165,12 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/90 backdrop-blur-md modal-safe-backdrop overflow-y-auto"
+      ref={dialogRef}
+      tabIndex={-1}
+      role="dialog"
+      aria-modal="true"
+      aria-label="Create Custom Rookie Card"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/90 backdrop-blur-md modal-safe-backdrop overflow-y-auto outline-none"
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -164,7 +178,10 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
       <div className="relative my-auto w-full max-w-3xl rounded-2xl border border-cyan-400/35 bg-[#0b1224] p-5 sm:p-7 shadow-2xl">
         <button
           type="button"
-          onClick={onClose}
+          onClick={() => {
+            sfx.playButtonClick('ui');
+            onClose();
+          }}
           className="absolute top-4 right-4 p-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
           aria-label="Close"
         >
@@ -189,10 +206,14 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
           <form onSubmit={handleSubmit} className="md:col-span-7 space-y-3.5">
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <label className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1">
+                <label
+                  htmlFor={nameInputId}
+                  className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1"
+                >
                   Player Name
                 </label>
                 <input
+                  id={nameInputId}
                   type="text"
                   maxLength={20}
                   value={name}
@@ -203,10 +224,14 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
                 />
               </div>
               <div>
-                <label className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1">
+                <label
+                  htmlFor={jerseyInputId}
+                  className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1"
+                >
                   Jersey #
                 </label>
                 <input
+                  id={jerseyInputId}
                   type="text"
                   maxLength={2}
                   value={jerseyNumber}
@@ -218,15 +243,26 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1">
+              <div
+                id={positionGroupId}
+                className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1"
+              >
                 Position
-              </label>
-              <div className="grid grid-cols-5 gap-1.5">
+              </div>
+              <div
+                role="group"
+                aria-labelledby={positionGroupId}
+                className="grid grid-cols-5 gap-1.5"
+              >
                 {POSITIONS.map((pos) => (
                   <button
                     key={pos}
                     type="button"
-                    onClick={() => setPosition(pos)}
+                    aria-pressed={position === pos}
+                    onClick={() => {
+                      sfx.playButtonClick('ui');
+                      setPosition(pos);
+                    }}
                     className={`py-1.5 rounded-lg font-hud text-xs font-bold cursor-pointer ${
                       position === pos
                         ? 'bg-cyan-400 text-slate-950'
@@ -240,15 +276,26 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1">
+              <div
+                id={playstyleGroupId}
+                className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1"
+              >
                 Playstyle
-              </label>
-              <div className="flex flex-wrap gap-1.5">
+              </div>
+              <div
+                role="group"
+                aria-labelledby={playstyleGroupId}
+                className="flex flex-wrap gap-1.5"
+              >
                 {PLAYSTYLES.map((style) => (
                   <button
                     key={style}
                     type="button"
-                    onClick={() => setPlaystyle(style)}
+                    aria-pressed={playstyle === style}
+                    onClick={() => {
+                      sfx.playButtonClick('ui');
+                      setPlaystyle(style);
+                    }}
                     className={`px-3 py-1.5 rounded-lg font-hud text-xs font-bold cursor-pointer ${
                       playstyle === style
                         ? 'bg-amber-400 text-slate-950'
@@ -262,21 +309,31 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1">
+              <div
+                id={colorwayGroupId}
+                className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1"
+              >
                 Jersey Colorway
-              </label>
-              <div className="flex flex-wrap gap-2">
+              </div>
+              <div
+                role="group"
+                aria-labelledby={colorwayGroupId}
+                className="flex flex-wrap gap-2"
+              >
                 {COLOR_PRESETS.map((c, idx) => (
                   <button
                     key={c.label}
                     type="button"
-                    onClick={() => setColorIdx(idx)}
+                    onClick={() => {
+                      sfx.playButtonClick('ui');
+                      setColorIdx(idx);
+                    }}
                     title={c.label}
                     aria-label={c.label}
                     aria-pressed={colorIdx === idx}
-                    className={`w-8 h-8 rounded-full border-2 cursor-pointer transition-transform ${
+                    className={`w-8 h-8 rounded-full border-2 cursor-pointer transition-transform motion-reduce:transition-none ${
                       colorIdx === idx
-                        ? 'border-white scale-110 ring-2 ring-cyan-400'
+                        ? 'border-white scale-110 motion-reduce:scale-100 ring-2 ring-cyan-400'
                         : 'border-white/30'
                     }`}
                     style={{
@@ -288,24 +345,27 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1">
+              <div className="block text-[11px] font-hud font-bold uppercase text-cyan-300 mb-1">
                 Optional Player Photo
-              </label>
+              </div>
               <div className="flex items-center gap-2">
-                <label className="flex-1 flex items-center justify-center gap-2 rounded-lg border border-dashed border-cyan-400/40 bg-slate-900/70 hover:bg-slate-800 px-3 py-2 text-xs font-hud text-cyan-200 cursor-pointer">
+                <label className="relative flex-1 flex items-center justify-center gap-2 rounded-lg border border-dashed border-cyan-400/40 bg-slate-900/70 hover:bg-slate-800 focus-within:ring-2 focus-within:ring-cyan-400 px-3 py-2 text-xs font-hud text-cyan-200 cursor-pointer">
                   <Upload className="w-4 h-4" />
                   {photoDataUrl ? 'Photo Ready! (Click to replace)' : 'Upload Your Own Photo (Optional)'}
                   <input
                     type="file"
                     accept="image/*"
                     onChange={handlePhotoUpload}
-                    className="hidden"
+                    className="sr-only"
                   />
                 </label>
                 {photoDataUrl && (
                   <button
                     type="button"
-                    onClick={() => setPhotoDataUrl(undefined)}
+                    onClick={() => {
+                      sfx.playButtonClick('ui');
+                      setPhotoDataUrl(undefined);
+                    }}
                     className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-rose-900/70 text-xs font-hud font-bold text-rose-300 cursor-pointer"
                   >
                     Remove
@@ -362,6 +422,7 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
                     onClick={() => onRemoveRookie(idx)}
                     className="text-rose-400 hover:text-rose-300 cursor-pointer ml-1"
                     title="Remove custom rookie"
+                    aria-label={`Remove ${rc.name}`}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>

@@ -1,8 +1,9 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { BookOpen, Trophy, Sparkles, UserPlus, Zap, Volume2, VolumeX } from 'lucide-react';
 import { PLAYER_BY_ID, TOTAL_SET_CARDS } from '../data/players';
 import { createCardInstance } from '../engine/scoring';
 import { GameMode, HallOfFame } from '../types/game';
+import { sfx } from '../utils/sound';
 import { ChromeCard } from './ChromeCard';
 import { VaultBackdrop } from './VaultBackdrop';
 
@@ -10,6 +11,7 @@ interface TitleScreenProps {
   hof: HallOfFame;
   collectedCount: number;
   soundOn: boolean;
+  paused?: boolean;
   onToggleSound: () => void;
   onStartGame: (mode: GameMode) => void;
   onOpenRookieMaker: () => void;
@@ -23,18 +25,58 @@ const SHOWCASE_CARDS = [
   createCardInstance(PLAYER_BY_ID['luka'], 'red'),
 ];
 
+const COURT_PREWARM_ASSETS = [
+  './assets/arena-court-bg.webp',
+  './assets/halo-shell.webp',
+  './assets/brass-pedestal.webp',
+] as const;
+
+let didPrewarmCourtAssets = false;
+
 export const TitleScreen: React.FC<TitleScreenProps> = ({
   hof,
   collectedCount,
   soundOn,
+  paused = false,
   onToggleSound,
   onStartGame,
   onOpenRookieMaker,
   onOpenBinder,
 }) => {
+  // Idle pre-warm of Court stage WebP hero assets & tiny lazy modal chunks
+  useEffect(() => {
+    if (didPrewarmCourtAssets || typeof window === 'undefined') return;
+    const prewarm = () => {
+      didPrewarmCourtAssets = true;
+      for (const src of COURT_PREWARM_ASSETS) {
+        const img = new Image();
+        img.decoding = 'async';
+        img.src = src;
+      }
+      void import('./CollectionBinderModal').catch(() => {});
+      void import('./DeckAndPlaybookModal').catch(() => {});
+      void import('./HobbyShop').catch(() => {});
+      void import('./PackRipperModal').catch(() => {});
+      void import('./CustomRookieModal').catch(() => {});
+    };
+    const win = window as Window & {
+      requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number;
+      cancelIdleCallback?: (id: number) => void;
+    };
+    if (typeof win.requestIdleCallback === 'function') {
+      const id = win.requestIdleCallback(prewarm, { timeout: 2000 });
+      return () => win.cancelIdleCallback?.(id);
+    }
+    const t = window.setTimeout(prewarm, 1200);
+    return () => window.clearTimeout(t);
+  }, []);
+
   return (
-    <div className="relative min-h-[100dvh] screen-safe arena-bg overflow-x-hidden flex flex-col">
-      <VaultBackdrop />
+    <div
+      data-stage-paused={paused ? 'true' : undefined}
+      className="relative min-h-[100dvh] screen-safe arena-bg overflow-x-hidden flex flex-col"
+    >
+      <VaultBackdrop paused={paused} />
       <div className="relative z-10 flex-1 flex flex-col justify-between px-4 py-5 sm:py-7">
 
       {/* Top Controls */}
@@ -84,7 +126,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
                 transform: `rotate(${(i - 1.5) * 2.5}deg) translateY(${Math.abs(i - 1.5) * 3}px)`,
               }}
             >
-              <ChromeCard card={card} />
+              <ChromeCard card={card} panPosition={(i / 3 - 0.5) * 1.1} />
             </div>
           ))}
         </div>
@@ -96,7 +138,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
             <button
               type="button"
               onClick={() => onStartGame('playoffs')}
-              className="btn-bevel-gold flex-1 min-w-[260px] flex items-center justify-center gap-2 rounded-2xl px-5 py-3.5 font-display text-sm sm:text-base whitespace-nowrap cursor-pointer transition-all"
+              className="btn-bevel-gold btn-ready-sheen flex-1 min-w-[260px] flex items-center justify-center gap-2 rounded-2xl px-5 py-3.5 font-display text-sm sm:text-base whitespace-nowrap cursor-pointer transition-all"
             >
               <Trophy className="w-5 h-5 shrink-0" />
               PLAYOFF RUN (3 NBA SERIES)
@@ -116,7 +158,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           <div className="flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={onOpenBinder}
+              onClick={() => {
+                sfx.playButtonClick('ui');
+                onOpenBinder();
+              }}
               className="vault-pill flex items-center gap-2 rounded-full border-amber-300/40 hover:brightness-125 px-5 py-2.5 font-hud font-bold text-xs sm:text-sm uppercase tracking-wider text-amber-200 cursor-pointer transition-all"
             >
               <BookOpen className="w-4 h-4 text-amber-300" />
@@ -128,7 +173,10 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
 
             <button
               type="button"
-              onClick={onOpenRookieMaker}
+              onClick={() => {
+                sfx.playButtonClick('ui');
+                onOpenRookieMaker();
+              }}
               className="vault-pill flex items-center gap-2 rounded-full border-amber-200/30 hover:brightness-125 px-5 py-2.5 font-hud font-bold text-xs sm:text-sm uppercase tracking-wider text-slate-100 cursor-pointer transition-all"
             >
               <UserPlus className="w-4 h-4 text-cyan-300" />

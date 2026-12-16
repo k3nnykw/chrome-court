@@ -9,7 +9,7 @@ interface SlabPedestalProps {
   pulsingSlabId: string | null;
 }
 
-export const SlabPedestal: React.FC<SlabPedestalProps> = ({
+export const SlabPedestal: React.FC<SlabPedestalProps> = React.memo(({
   slabs,
   maxSlabs,
   activeSlabIds,
@@ -153,4 +153,4 @@ export const SlabPedestal: React.FC<SlabPedestalProps> = ({
       </div>
     </div>
   );
-};
+});

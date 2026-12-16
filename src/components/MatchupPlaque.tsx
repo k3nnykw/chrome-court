@@ -22,9 +22,9 @@ interface MatchupPlaqueProps {
 }
 
 const UTIL_PILL_CLASS =
-  'vault-pill min-h-[28px] rounded-full px-2 lg:px-1.5 xl:px-2.5 py-1 flex items-center justify-center gap-1 hover:brightness-125 disabled:opacity-45 text-[9px] font-hud font-bold tracking-wider text-slate-100 cursor-pointer disabled:cursor-not-allowed transition-all shrink-0';
+  'vault-pill min-h-[28px] rounded-full px-2 lg:px-1.5 xl:px-2.5 py-1 flex items-center justify-center gap-1 hover:brightness-125 disabled:opacity-45 text-[9px] font-hud font-bold tracking-wider text-slate-100 cursor-pointer disabled:cursor-not-allowed transition-all motion-reduce:transition-none shrink-0';
 
-export const MatchupPlaque: React.FC<MatchupPlaqueProps> = ({
+export const MatchupPlaque: React.FC<MatchupPlaqueProps> = React.memo(({
   rival,
   quarter,
   target,
@@ -83,13 +83,15 @@ export const MatchupPlaque: React.FC<MatchupPlaqueProps> = ({
           <div className="relative flex-1 h-2 rounded-full bg-black/75 border border-amber-200/25 shadow-[inset_0_1px_4px_rgba(0,0,0,0.92)]">
             {clampedPct > 0 && (
               <div
-                className="h-full rounded-full transition-all duration-500"
+                className="relative h-full rounded-full transition-all duration-500 motion-reduce:transition-none overflow-hidden"
                 style={{
                   width: `${clampedPct}%`,
                   background: 'linear-gradient(90deg, #b87e28 0%, #f3cf7a 62%, #fff5d6 100%)',
                   boxShadow: '0 0 14px rgba(251, 191, 36, 0.78)',
                 }}
-              />
+              >
+                <span className="led-bar-shimmer pointer-events-none absolute inset-0" aria-hidden="true" />
+              </div>
             )}
           </div>
           <span className="text-[9.5px] font-hud font-bold tracking-[0.14em] uppercase text-amber-200/90 shrink-0 tabular-nums">
@@ -98,7 +100,7 @@ export const MatchupPlaque: React.FC<MatchupPlaqueProps> = ({
         </div>
 
         {activeBossModifier && (
-          <div className="mt-2 rounded-lg bg-rose-950/85 border border-rose-400/50 px-2.5 py-1 text-[10px] text-rose-100 leading-snug flex items-start gap-1.5">
+          <div className="mt-2 rounded-lg bg-rose-950/85 border border-rose-400/55 px-2.5 py-1 text-[10px] text-rose-100 leading-snug flex items-start gap-1.5 shadow-[0_0_16px_rgba(244,63,94,0.22)]">
             <AlertTriangle className="w-3.5 h-3.5 text-rose-300 shrink-0 mt-0.5" />
             <span>
               <strong className="text-rose-300 font-hud uppercase">
@@ -169,7 +171,7 @@ export const MatchupPlaque: React.FC<MatchupPlaqueProps> = ({
           <button
             type="button"
             onClick={onToggleSound}
-            className="vault-pill min-h-[28px] min-w-[28px] rounded-full p-1.5 flex items-center justify-center hover:brightness-125 text-slate-200 cursor-pointer transition-all shrink-0"
+            className="vault-pill min-h-[28px] min-w-[28px] rounded-full p-1.5 flex items-center justify-center hover:brightness-125 text-slate-200 cursor-pointer transition-all motion-reduce:transition-none shrink-0"
             title="Toggle Sound"
             aria-label={soundOn ? 'Mute Sound' : 'Enable Sound'}
           >
@@ -182,7 +184,7 @@ export const MatchupPlaque: React.FC<MatchupPlaqueProps> = ({
           <button
             type="button"
             onClick={onReturnTitle}
-            className="vault-pill min-h-[28px] min-w-[28px] rounded-full p-1.5 flex items-center justify-center hover:border-rose-400/50 hover:text-rose-200 text-slate-200 cursor-pointer transition-all shrink-0"
+            className="vault-pill min-h-[28px] min-w-[28px] rounded-full p-1.5 flex items-center justify-center hover:border-rose-400/50 hover:text-rose-200 text-slate-200 cursor-pointer transition-all motion-reduce:transition-none shrink-0"
             title="Return to Title Screen"
             aria-label="Return to Title Screen"
           >
@@ -192,4 +194,4 @@ export const MatchupPlaque: React.FC<MatchupPlaqueProps> = ({
       </div>
     </div>
   );
-};
+});

@@ -25,7 +25,7 @@ function getCompactTag(subtitle: string): string {
     .trim();
 }
 
-export const PsaSlab: React.FC<PsaSlabProps> = ({
+export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
   slab,
   pulsing = false,
   onSell,
@@ -191,7 +191,7 @@ export const PsaSlab: React.FC<PsaSlabProps> = ({
       }
       className={`group relative origin-bottom rounded-[10px] ${
         isPedestalMode && dense ? 'p-[2px]' : 'p-[3px]'
-      } transition-all duration-200 ${sizeClass} ${
+      } transition-all duration-200 motion-reduce:transition-none motion-reduce:scale-100 motion-reduce:hover:translate-y-0 ${sizeClass} ${
         isInspectable
           ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/90 hover:z-40 focus-visible:z-40'
           : ''
@@ -209,13 +209,19 @@ export const PsaSlab: React.FC<PsaSlabProps> = ({
     >
       {/* Inner Sonic-Welded Frosted Acrylic Chamber */}
       <div className="relative h-full w-full rounded-[7.5px] bg-gradient-to-b from-[#171b26]/92 via-[#0d111a]/95 to-[#16120c]/96 overflow-hidden border border-white/45 shadow-[inset_0_1px_1px_rgba(255,255,255,0.68),inset_0_-3px_10px_rgba(251,191,36,0.3)] flex flex-col">
-        {/* Diagonal Crystal Acrylic Specular Reflection */}
+        {/* Diagonal Crystal Acrylic Specular Reflection + Subtle Living Glass Sheen */}
         <div
           className="pointer-events-none absolute inset-0 z-20 opacity-60"
           style={{
             background:
               'linear-gradient(122deg, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.1) 22%, transparent 42%, transparent 74%, rgba(255,244,210,0.24) 100%)',
           }}
+          aria-hidden="true"
+        />
+        <div
+          className={`slab-crystal-sheen pointer-events-none absolute inset-0 z-20 ${
+            pulsing ? 'opacity-100' : 'opacity-65'
+          }`}
           aria-hidden="true"
         />
 
@@ -345,7 +351,7 @@ export const PsaSlab: React.FC<PsaSlabProps> = ({
             type="button"
             disabled={!canAfford}
             onClick={onBuy}
-            className={`relative z-30 w-full py-1.5 text-[11px] font-hud font-bold uppercase tracking-wider transition-all ${
+            className={`relative z-30 w-full py-1.5 text-[11px] font-hud font-bold uppercase tracking-wider transition-all motion-reduce:transition-none ${
               canAfford
                 ? 'btn-bevel-gold !border-0 !rounded-none cursor-pointer'
                 : 'bg-slate-800 text-slate-500 cursor-not-allowed'
@@ -359,7 +365,7 @@ export const PsaSlab: React.FC<PsaSlabProps> = ({
           <button
             type="button"
             onClick={onSell}
-            className="relative z-30 w-full py-1 text-[9px] font-hud font-bold uppercase tracking-wider bg-black/85 hover:bg-rose-600 text-slate-200 hover:text-white transition-colors cursor-pointer border-t border-amber-200/20"
+            className="relative z-30 w-full py-1 text-[9px] font-hud font-bold uppercase tracking-wider bg-black/85 hover:bg-rose-600 text-slate-200 hover:text-white transition-colors motion-reduce:transition-none cursor-pointer border-t border-amber-200/20"
           >
             SELL (+${Math.max(3, Math.floor(slab.price / 2))})
           </button>
@@ -372,7 +378,7 @@ export const PsaSlab: React.FC<PsaSlabProps> = ({
           id={tooltipId}
           role="tooltip"
           onClick={(e) => e.stopPropagation()}
-          className={`absolute top-full pt-2 ${tooltipPosClass} z-50 transition-opacity duration-150 ${
+          className={`absolute top-full pt-2 ${tooltipPosClass} z-50 transition-opacity duration-150 motion-reduce:transition-none ${
             tooltipVisible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0'
           }`}
         >
@@ -400,4 +406,4 @@ export const PsaSlab: React.FC<PsaSlabProps> = ({
       )}
     </div>
   );
-};
+});

@@ -1,5 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import confetti from 'canvas-confetti';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Play,
   RefreshCw,
@@ -7,28 +6,51 @@ import {
   Trophy,
   ArrowUpDown,
 } from 'lucide-react';
-import { ArenaAtmosphereCanvas } from './components/ArenaAtmosphereCanvas';
+import {
+  Arena3DStage,
+  ComboPulseEvent,
+  ScoreArcEvent,
+  SlamEvent,
+} from './components/Arena3DStage';
 import { ArenaHaloJumbotron } from './components/ArenaHaloJumbotron';
 import { CenterComboBanner } from './components/CenterComboBanner';
 import { ChromeCard } from './components/ChromeCard';
-import { CollectionBinderModal } from './components/CollectionBinderModal';
-import { CustomRookieModal } from './components/CustomRookieModal';
-import { DeckAndPlaybookModal } from './components/DeckAndPlaybookModal';
-import {
-  DRILL_COST,
-  FOIL_LAB_PTS_BONUS,
-  HobbyShop,
-  MAX_SLABS,
-  MIN_DECK_SIZE,
-  REROLL_COST,
-} from './components/HobbyShop';
+import { createRetryableLazy, LazyBoundary } from './components/LazyBoundary';
 import { MatchupPlaque } from './components/MatchupPlaque';
-import { PackRipperModal } from './components/PackRipperModal';
 import { SlabPedestal } from './components/SlabPedestal';
 import { TitleScreen } from './components/TitleScreen';
 import { PACK_CONFIGS } from './data/packs';
 import { MODERN_PLAYERS } from './data/players';
 import { getNextRefractorTier, REFRACTORS, rollSerialNumber } from './data/refractors';
+import {
+  DRILL_COST,
+  FOIL_LAB_PTS_BONUS,
+  MAX_SLABS,
+  MIN_DECK_SIZE,
+  REROLL_COST,
+} from './data/shopConstants';
+import { capturePendingDialogTrigger, useDialogFocus } from './hooks/useDialogFocus';
+
+// Code-split secondary screens & modals with retryable lazy factories so initial FCP/TTI parses only the active stage
+const hobbyShopLoader = createRetryableLazy(() =>
+  import('./components/HobbyShop').then((m) => ({ default: m.HobbyShop }))
+);
+const collectionBinderLoader = createRetryableLazy(() =>
+  import('./components/CollectionBinderModal').then((m) => ({
+    default: m.CollectionBinderModal,
+  }))
+);
+const customRookieLoader = createRetryableLazy(() =>
+  import('./components/CustomRookieModal').then((m) => ({ default: m.CustomRookieModal }))
+);
+const deckAndPlaybookLoader = createRetryableLazy(() =>
+  import('./components/DeckAndPlaybookModal').then((m) => ({
+    default: m.DeckAndPlaybookModal,
+  }))
+);
+const packRipperLoader = createRetryableLazy(() =>
+  import('./components/PackRipperModal').then((m) => ({ default: m.PackRipperModal }))
+);
 import { PLAYOFF_RIVALS, QUICK_GAME_RIVAL } from './data/rivals';
 import { PSA_SLABS } from './data/slabs';
 import {
@@ -54,6 +76,7 @@ import {
   ScreenPhase,
   SlabTemplate,
 } from './types/game';
+import { fireConfetti, resetConfetti } from './utils/confetti';
 import { sfx } from './utils/sound';
 import {
   addSavedRookie,
@@ -95,6 +118,41 @@ function rollShopDrills(count = 3, favoredIds: string[] = []): string[] {
   return [...picked, ...rest].slice(0, count);
 }
 
+const EMPTY_SLAB_IDS = new Set<string>();
+
+function stepAccentToHex(accent: string): string {
+  switch (accent) {
+    case 'cyan':
+      return '#38bdf8';
+    case 'purple':
+      return '#c084fc';
+    case 'emerald':
+      return '#34d399';
+    case 'rose':
+      return '#fb7185';
+    default:
+      return '#fbbf24';
+  }
+}
+
+function formatStepPopText(step: ScoreStep | null): string | undefined {
+  if (!step) return undefined;
+  const parts: string[] = [];
+  if (step.deltaPts !== undefined && step.deltaPts !== 0) {
+    parts.push(`${step.deltaPts > 0 ? `+${step.deltaPts}` : step.deltaPts} PTS`);
+  }
+  if (step.deltaMult !== undefined && step.deltaMult !== 0) {
+    parts.push(`${step.deltaMult > 0 ? `+${step.deltaMult}` : step.deltaMult}x`);
+  }
+  if (step.multFactor !== undefined && step.multFactor !== 1) {
+    parts.push(`×${step.multFactor}`);
+  }
+  if (step.deltaCash !== undefined && step.deltaCash > 0) {
+    parts.push(`+$${step.deltaCash}`);
+  }
+  return parts.length > 0 ? parts.join(' • ') : undefined;
+}
+
 export default function App() {
   const [phase, setPhase] = useState<ScreenPhase>('title');
   const [mode, setMode] = useState<GameMode>('playoffs');
@@ -132,10 +190,34 @@ export default function App() {
   // Consolidated Scoring Playback State
   const [scoring, setScoring] = useState<ScoringPlayback | null>(null);
   const [lastPlaySlam, setLastPlaySlam] = useState<number | null>(null);
-  const [scoreBurstNonce, setScoreBurstNonce] = useState(0);
+  const [scoreArcEvent, setScoreArcEvent] = useState<ScoreArcEvent | null>(null);
+  const [slamEvent, setSlamEvent] = useState<SlamEvent | null>(null);
+  const [comboPulseEvent, setComboPulseEvent] = useState<ComboPulseEvent | null>(null);
+  const fxNonceRef = useRef(0);
+  const lastPreviewTierRef = useRef(0);
   const scoringTimersRef = useRef<number[]>([]);
   const isScoringRef = useRef(false);
   const scoringCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const jumbotronContainerRef = useRef<HTMLDivElement | null>(null);
+  const pedestalContainerRef = useRef<HTMLDivElement | null>(null);
+
+  const measureCenterNorm = (
+    el: HTMLElement | null,
+    fallbackX: number,
+    fallbackY: number
+  ): { x: number; y: number } => {
+    if (!el || typeof window === 'undefined' || window.innerWidth <= 0 || window.innerHeight <= 0) {
+      return { x: fallbackX, y: fallbackY };
+    }
+    const rect = el.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) {
+      return { x: fallbackX, y: fallbackY };
+    }
+    return {
+      x: Math.max(0.05, Math.min(0.95, (rect.left + rect.width * 0.5) / window.innerWidth)),
+      y: Math.max(0.05, Math.min(0.95, (rect.top + rect.height * 0.48) / window.innerHeight)),
+    };
+  };
 
   // Quarter Clear Summary
   const [quarterPayout, setQuarterPayout] = useState<{
@@ -163,6 +245,12 @@ export default function App() {
   );
 
   const isScoring = scoring !== null;
+  const quarterClearDialogRef = useRef<HTMLDivElement | null>(null);
+  const victoryDialogRef = useRef<HTMLDivElement | null>(null);
+  const gameOverDialogRef = useRef<HTMLDivElement | null>(null);
+  useDialogFocus(quarterClearDialogRef, phase === 'quarter_clear' && Boolean(quarterPayout));
+  useDialogFocus(victoryDialogRef, phase === 'victory');
+  useDialogFocus(gameOverDialogRef, phase === 'gameover');
   const rivalsList: RivalTeam[] = mode === 'quick' ? [QUICK_GAME_RIVAL] : PLAYOFF_RIVALS;
   const currentRival = rivalsList[Math.min(roundIdx, rivalsList.length - 1)];
   const currentTarget = currentRival.quarterTargets[quarter - 1];
@@ -176,6 +264,10 @@ export default function App() {
     saveCollectionBinder(binder);
   }, [binder]);
 
+  useEffect(() => {
+    sfx.setAmbientActive(phase === 'game' || phase === 'shop');
+  }, [phase]);
+
   const clearScoringTimers = () => {
     scoringTimersRef.current.forEach((id) => window.clearTimeout(id));
     scoringTimersRef.current = [];
@@ -187,25 +279,99 @@ export default function App() {
     };
   }, []);
 
-  const returnToTitle = () => {
-    confetti.reset();
+  const returnToTitle = useCallback(() => {
+    sfx.playButtonClick('ui');
+    resetConfetti();
     clearScoringTimers();
     isScoringRef.current = false;
     setScoring(null);
+    setScoreArcEvent(null);
+    setSlamEvent(null);
+    setComboPulseEvent(null);
     setModalTab(null);
     setShowBinder(false);
     setShowRookieMaker(false);
     setQuarterPayout(null);
     setOpeningPack(null);
     setPhase('title');
-  };
+  }, []);
 
-  const toggleSound = () => {
-    const next = !soundOn;
-    setSoundOn(next);
+  const soundOnRef = useRef(soundOn);
+  soundOnRef.current = soundOn;
+
+  // Per-chunk retry epochs so retrying/cancelling one lazy modal never unmounts sibling screens (e.g. HobbyShop)
+  const [shopRetryEpoch, setShopRetryEpoch] = useState(0);
+  const [binderRetryEpoch, setBinderRetryEpoch] = useState(0);
+  const [rookieRetryEpoch, setRookieRetryEpoch] = useState(0);
+  const [deckRetryEpoch, setDeckRetryEpoch] = useState(0);
+  const [packRetryEpoch, setPackRetryEpoch] = useState(0);
+  const refundedPackIdsRef = useRef<Set<string>>(new Set());
+
+  const HobbyShop = useMemo(() => hobbyShopLoader.loadComponent(), [shopRetryEpoch]);
+  const CollectionBinderModal = useMemo(
+    () => collectionBinderLoader.loadComponent(),
+    [binderRetryEpoch]
+  );
+  const CustomRookieModal = useMemo(() => customRookieLoader.loadComponent(), [rookieRetryEpoch]);
+  const DeckAndPlaybookModal = useMemo(
+    () => deckAndPlaybookLoader.loadComponent(),
+    [deckRetryEpoch]
+  );
+  const PackRipperModal = useMemo(() => packRipperLoader.loadComponent(), [packRetryEpoch]);
+
+  const handleRetryShop = useCallback(() => setShopRetryEpoch((n) => n + 1), []);
+  const handleRetryBinder = useCallback(() => setBinderRetryEpoch((n) => n + 1), []);
+  const handleRetryRookie = useCallback(() => setRookieRetryEpoch((n) => n + 1), []);
+  const handleRetryDeck = useCallback(() => setDeckRetryEpoch((n) => n + 1), []);
+  const handleRetryPack = useCallback(() => setPackRetryEpoch((n) => n + 1), []);
+
+  const toggleSound = useCallback(() => {
+    const next = !soundOnRef.current;
+    soundOnRef.current = next;
     sfx.enabled = next;
     if (next) sfx.playCardSelect(true);
-  };
+    setSoundOn(next);
+  }, []);
+
+  const handleOpenDeck = useCallback(() => {
+    capturePendingDialogTrigger();
+    sfx.playButtonClick('ui');
+    setModalTab('deck');
+  }, []);
+
+  const handleOpenPlaybook = useCallback(() => {
+    capturePendingDialogTrigger();
+    sfx.playButtonClick('ui');
+    setModalTab('playbook');
+  }, []);
+
+  const handleOpenBinder = useCallback(() => {
+    capturePendingDialogTrigger();
+    sfx.playButtonClick('ui');
+    setShowBinder(true);
+  }, []);
+
+  const handleOpenTitleBinder = useCallback(() => {
+    capturePendingDialogTrigger();
+    setShowBinder(true);
+  }, []);
+
+  const handleOpenRookieMaker = useCallback(() => {
+    capturePendingDialogTrigger();
+    setShowRookieMaker(true);
+  }, []);
+
+  const handleCloseRookieMaker = useCallback(() => {
+    setShowRookieMaker(false);
+  }, []);
+
+  const handleCloseBinder = useCallback(() => {
+    setShowBinder(false);
+  }, []);
+
+  const handleCloseModalTab = useCallback(() => {
+    setModalTab(null);
+  }, []);
 
   const startQuarter = (
     activeDeck: CardInstance[],
@@ -240,6 +406,7 @@ export default function App() {
     setHand(initialHand);
     setDrawPile(remainingDraw);
     setDiscardPile([]);
+    selectedUidsRef.current = [];
     setSelectedUids([]);
     setQuarterScore(0);
     setPossessionsLeft(BASE_POSSESSIONS + extraPoss);
@@ -249,6 +416,9 @@ export default function App() {
     setLastComboId(null);
     setScoring(null);
     setLastPlaySlam(null);
+    setScoreArcEvent(null);
+    setSlamEvent(null);
+    setComboPulseEvent(null);
     setModalTab(null);
     setShowBinder(false);
     setShowRookieMaker(false);
@@ -258,8 +428,8 @@ export default function App() {
   };
 
   const handleStartGame = (selectedMode: GameMode) => {
-    confetti.reset();
-    sfx.playBuzzerWin();
+    resetConfetti();
+    sfx.playBuzzerWin(true);
     const starter = generateStarterDeck(hof.savedRookies);
     setBinder((prev) => recordCardsInBinder(prev, starter));
     setMode(selectedMode);
@@ -329,15 +499,52 @@ export default function App() {
 
   const previewCombo = synergyPreview.combo;
 
-  const toggleSelectCard = (uid: string) => {
-    if (phase !== 'game' || isScoringRef.current) return;
-    const alreadySelected = selectedUids.includes(uid);
-    if (!alreadySelected && selectedUids.length >= 5) return;
-    sfx.playCardSelect(!alreadySelected);
-    setSelectedUids((prev) =>
-      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
-    );
-  };
+  useEffect(() => {
+    if (isScoring || !previewCombo) {
+      lastPreviewTierRef.current = 0;
+      return;
+    }
+    const tier =
+      previewCombo.baseMult >= 4
+        ? 4
+        : previewCombo.baseMult >= 2.5
+          ? 3
+          : previewCombo.baseMult >= 1.5
+            ? 2
+            : 1;
+    if (tier >= 2 && tier > lastPreviewTierRef.current) {
+      sfx.playComboPreview(tier);
+      setComboPulseEvent({
+        nonce: ++fxNonceRef.current,
+        accentHex: synergyPreview.activeAbilityUids.size > 0 ? '#34d399' : '#38bdf8',
+      });
+    }
+    lastPreviewTierRef.current = tier;
+  }, [isScoring, previewCombo, synergyPreview.activeAbilityUids.size]);
+
+  const phaseRef = useRef(phase);
+  phaseRef.current = phase;
+  const selectedUidsRef = useRef(selectedUids);
+  selectedUidsRef.current = selectedUids;
+
+  const toggleSelectCard = useCallback((uid: string, panPosition = 0) => {
+    if (phaseRef.current !== 'game' || isScoringRef.current) return;
+    const current = selectedUidsRef.current;
+    const alreadySelected = current.includes(uid);
+    if (!alreadySelected && current.length >= 5) return;
+    const nextSelected = alreadySelected
+      ? current.filter((id) => id !== uid)
+      : [...current, uid];
+    selectedUidsRef.current = nextSelected;
+    sfx.playCardSelect(!alreadySelected, panPosition);
+    setSelectedUids((prev) => {
+      if (prev.includes(uid)) return prev.filter((id) => id !== uid);
+      if (prev.length >= 5) return prev;
+      return [...prev, uid];
+    });
+  }, []);
+
+  const drawPileUids = useMemo(() => new Set(drawPile.map((c) => c.uid)), [drawPile]);
 
   const drawReplacing = (
     needed: number,
@@ -389,6 +596,7 @@ export default function App() {
     setHand([...kept, ...drawn]);
     setDrawPile(nextDraw);
     setDiscardPile(nextDiscard);
+    selectedUidsRef.current = [];
     setSelectedUids([]);
     setSubsLeft((s) => s - 1);
     setSubsUsed((u) => u + 1);
@@ -405,7 +613,13 @@ export default function App() {
     const cashAfterPlay = startingCashBeforePlay + result.cashEarned;
     setQuarterScore(newQuarterScore);
     setLastPlaySlam(result.totalScore);
-    setScoreBurstNonce((n) => n + 1);
+    const haloPos = measureCenterNorm(jumbotronContainerRef.current, 0.5, 0.2);
+    setSlamEvent({
+      nonce: ++fxNonceRef.current,
+      bigScore: result.totalScore >= 1800,
+      targetX: haloPos.x,
+      targetY: haloPos.y,
+    });
     setLastComboId(result.combo.id);
     setUsedComboIds((prev) =>
       prev.includes(result.combo.id) ? prev : [...prev, result.combo.id]
@@ -421,7 +635,7 @@ export default function App() {
       highScoreQuarter: Math.max(prev.highScoreQuarter, newQuarterScore),
     }));
 
-    sfx.playSwishAndSlam(result.totalScore >= 2500);
+    sfx.playSwishAndSlam(result.totalScore >= 2500, result.totalScore);
 
     // Check Quarter Victory!
     if (newQuarterScore >= currentTarget) {
@@ -451,7 +665,7 @@ export default function App() {
             ...prev,
             championshipsWon: prev.championshipsWon + 1,
           }));
-          confetti({
+          fireConfetti({
             particleCount: 160,
             spread: 110,
             origin: { y: 0.45 },
@@ -477,7 +691,7 @@ export default function App() {
           flaggUpgraded,
         });
         sfx.playBuzzerWin();
-        confetti({
+        fireConfetti({
           particleCount: 70,
           spread: 75,
           origin: { y: 0.5 },
@@ -525,6 +739,7 @@ export default function App() {
     if (phase !== 'game' || isScoringRef.current || selectedCards.length === 0 || possessionsLeft <= 0) return;
 
     isScoringRef.current = true;
+    sfx.playButtonClick('primary');
     setModalTab(null);
     setShowBinder(false);
     const played = [...selectedCards];
@@ -544,6 +759,7 @@ export default function App() {
     });
 
     setHand(keptHand);
+    selectedUidsRef.current = [];
     setSelectedUids([]);
     setPossessionsLeft(nextPossLeft);
     setPossessionsUsed((p) => p + 1);
@@ -552,17 +768,46 @@ export default function App() {
 
     clearScoringTimers();
     const stepDelay = result.steps.length > 12 ? 190 : 250;
+    const initialOffset = 110; // Let primary button click settle before step 0 harmonic tick
     result.steps.forEach((step, idx) => {
       const id = window.setTimeout(() => {
         setScoring((prev) => (prev ? { ...prev, stepIdx: idx } : null));
-        sfx.playScoreTick(idx, step.accent);
-      }, idx * stepDelay);
+        const haloPos = measureCenterNorm(jumbotronContainerRef.current, 0.5, 0.2);
+        const cardEl = step.sourceUid ? scoringCardRefs.current[step.sourceUid] : null;
+        const cardIdx = step.sourceUid
+          ? played.findIndex((c) => c.uid === step.sourceUid)
+          : -1;
+        const fallbackX =
+          cardIdx >= 0
+            ? played.length > 1
+              ? 0.2 + (cardIdx / (played.length - 1)) * 0.6
+              : 0.5
+            : step.sourceType === 'slab'
+              ? 0.82
+              : 0.5;
+        const fallbackY = step.sourceType === 'slab' ? 0.16 : 0.62;
+        const originPos =
+          step.sourceType === 'slab'
+            ? measureCenterNorm(pedestalContainerRef.current, fallbackX, fallbackY)
+            : measureCenterNorm(cardEl, fallbackX, fallbackY);
+        const pan = (originPos.x - 0.5) * 1.3;
+
+        sfx.playScoreTick(idx, step.accent, pan);
+        setScoreArcEvent({
+          nonce: ++fxNonceRef.current,
+          originX: originPos.x,
+          originY: originPos.y,
+          targetX: haloPos.x,
+          targetY: haloPos.y,
+          accentHex: stepAccentToHex(step.accent),
+        });
+      }, initialOffset + idx * stepDelay);
       scoringTimersRef.current.push(id);
     });
 
     const finishId = window.setTimeout(() => {
       finalizePossession(played, result, keptHand, nextPossLeft, cashSnapshot);
-    }, result.steps.length * stepDelay + 220);
+    }, initialOffset + result.steps.length * stepDelay + 220);
     scoringTimersRef.current.push(finishId);
   };
 
@@ -583,7 +828,7 @@ export default function App() {
 
   const enterHobbyShop = () => {
     if (phase !== 'quarter_clear') return;
-    confetti.reset();
+    resetConfetti();
     sfx.playCashRegister();
     setQuarterPayout(null);
     setModalTab(null);
@@ -597,15 +842,24 @@ export default function App() {
     if (phase !== 'shop' || openingPack !== null) return;
     const config = PACK_CONFIGS[packType];
     if (cash < config.price) return;
+    capturePendingDialogTrigger();
+    sfx.playCashRegister();
     setCash((c) => c - config.price);
-    setPacksRippedRun((n) => n + 1);
     const ownedIds = new Set(Object.keys(binder));
     const rolled = generatePackCards(packType, ownedIds);
     const newCardIds = new Set(
       rolled.filter((c) => !c.template.isCustom && !ownedIds.has(c.templateId)).map((c) => c.templateId)
     );
-    setBinder((prev) => recordCardsInBinder(prev, rolled));
+    // Defer binder / packsRipped / Hall of Fame commits until handleConfirmDraft so cancelled/failed chunk loads never leak stats
+    setOpeningPack({ id: `${Date.now()}_${rolled[0]?.uid ?? packType}`, type: packType, cards: rolled, newCardIds });
+    setPhase('pack_open');
+  };
 
+  const handleConfirmDraft = (selectedDraft: CardInstance[]) => {
+    if (phase !== 'pack_open' || !openingPack) return;
+    const rolled = openingPack.cards;
+    setPacksRippedRun((n) => n + 1);
+    setBinder((prev) => recordCardsInBinder(prev, rolled));
     const supers = rolled
       .filter((c) => c.refractor === 'superfractor')
       .map((c) => c.template.name);
@@ -616,13 +870,6 @@ export default function App() {
         ? Array.from(new Set([...prev.superfractorsPulled, ...supers]))
         : prev.superfractorsPulled,
     }));
-
-    setOpeningPack({ id: `${Date.now()}_${rolled[0]?.uid ?? packType}`, type: packType, cards: rolled, newCardIds });
-    setPhase('pack_open');
-  };
-
-  const handleConfirmDraft = (selectedDraft: CardInstance[]) => {
-    if (phase !== 'pack_open' || !openingPack) return;
     setDeck((prev) => [...prev, ...selectedDraft]);
     setOpeningPack(null);
     setPhase('shop');
@@ -695,7 +942,7 @@ export default function App() {
 
     sfx.playCardReveal(REFRACTORS[nextTier].tierIndex);
     if (nextTier === 'superfractor') {
-      confetti({
+      fireConfetti({
         particleCount: 110,
         spread: 90,
         origin: { y: 0.5 },
@@ -761,22 +1008,39 @@ export default function App() {
             hof={hof}
             collectedCount={collectedCount}
             soundOn={soundOn}
+            paused={isTitleOverlayOpen}
             onToggleSound={toggleSound}
             onStartGame={handleStartGame}
-            onOpenRookieMaker={() => setShowRookieMaker(true)}
-            onOpenBinder={() => setShowBinder(true)}
+            onOpenRookieMaker={handleOpenRookieMaker}
+            onOpenBinder={handleOpenTitleBinder}
           />
         </div>
         {showRookieMaker && (
-          <CustomRookieModal
-            savedRookies={hof.savedRookies}
-            onSaveRookie={handleSaveCustomRookie}
-            onRemoveRookie={handleRemoveCustomRookie}
-            onClose={() => setShowRookieMaker(false)}
-          />
+          <LazyBoundary
+            kind="modal"
+            label="Custom Rookie Maker"
+            onDismiss={handleCloseRookieMaker}
+            onRetry={handleRetryRookie}
+            resetKey={`rookie_${rookieRetryEpoch}`}
+          >
+            <CustomRookieModal
+              savedRookies={hof.savedRookies}
+              onSaveRookie={handleSaveCustomRookie}
+              onRemoveRookie={handleRemoveCustomRookie}
+              onClose={handleCloseRookieMaker}
+            />
+          </LazyBoundary>
         )}
         {showBinder && (
-          <CollectionBinderModal binder={binder} onClose={() => setShowBinder(false)} />
+          <LazyBoundary
+            kind="modal"
+            label="Set Binder"
+            onDismiss={handleCloseBinder}
+            onRetry={handleRetryBinder}
+            resetKey={`binder_${binderRetryEpoch}`}
+          >
+            <CollectionBinderModal binder={binder} onClose={handleCloseBinder} />
+          </LazyBoundary>
         )}
       </>
     );
@@ -785,79 +1049,105 @@ export default function App() {
   if (phase === 'shop' || phase === 'pack_open') {
     const nextRival = rivalsList[nextQuarterInfo.nextRoundIdx];
     const isPackOverlayOpen = phase === 'pack_open' && openingPack !== null;
+    const handleDismissFailedPack = () => {
+      if (openingPack && !refundedPackIdsRef.current.has(openingPack.id)) {
+        refundedPackIdsRef.current.add(openingPack.id);
+        setCash((c) => c + PACK_CONFIGS[openingPack.type].price);
+      }
+      setOpeningPack(null);
+      setPhase('shop');
+    };
     return (
       <>
         <div inert={isPackOverlayOpen || undefined} aria-hidden={isPackOverlayOpen || undefined}>
-          <HobbyShop
-            cash={cash}
-            deck={deck}
-            slabs={slabs}
-            shopSlabs={shopSlabs}
-            shopDrills={shopDrills}
-            comboLevels={comboLevels}
-            nextRival={nextRival}
-            nextQuarter={nextQuarterInfo.nextQuarter}
-            onBuyPack={handleBuyPack}
-            onBuySlab={handleBuySlab}
-            onBuyDrill={handleBuyDrill}
-            onSellSlab={handleSellSlab}
-            onRerollSlabs={handleRerollSlabs}
-            onUpgradeCard={handleUpgradeCard}
-            onCutCard={handleCutCard}
-            onContinue={() => {
-              if (phase !== 'shop') return;
-              confetti.reset();
-              startQuarter(
-                deck,
-                slabs,
-                nextQuarterInfo.nextRoundIdx,
-                nextQuarterInfo.nextQuarter
-              );
-            }}
-          />
+          <LazyBoundary
+            kind="screen"
+            label="Hobby Shop"
+            onRetry={handleRetryShop}
+            resetKey={`shop_${shopRetryEpoch}`}
+          >
+            <HobbyShop
+              cash={cash}
+              deck={deck}
+              slabs={slabs}
+              shopSlabs={shopSlabs}
+              shopDrills={shopDrills}
+              comboLevels={comboLevels}
+              nextRival={nextRival}
+              nextQuarter={nextQuarterInfo.nextQuarter}
+              paused={isPackOverlayOpen}
+              onBuyPack={handleBuyPack}
+              onBuySlab={handleBuySlab}
+              onBuyDrill={handleBuyDrill}
+              onSellSlab={handleSellSlab}
+              onRerollSlabs={handleRerollSlabs}
+              onUpgradeCard={handleUpgradeCard}
+              onCutCard={handleCutCard}
+              onContinue={() => {
+                if (phase !== 'shop') return;
+                resetConfetti();
+                startQuarter(
+                  deck,
+                  slabs,
+                  nextQuarterInfo.nextRoundIdx,
+                  nextQuarterInfo.nextQuarter
+                );
+              }}
+            />
+          </LazyBoundary>
         </div>
         {isPackOverlayOpen && openingPack && (
-          <PackRipperModal
-            key={openingPack.id}
-            packType={openingPack.type}
-            cards={openingPack.cards}
-            newCardIds={openingPack.newCardIds}
-            onConfirmDraft={handleConfirmDraft}
-          />
+          <LazyBoundary
+            kind="modal"
+            label="Pack Break"
+            onDismiss={handleDismissFailedPack}
+            onRetry={handleRetryPack}
+            resetKey={`pack_${openingPack.id}_${packRetryEpoch}`}
+          >
+            <PackRipperModal
+              key={openingPack.id}
+              packType={openingPack.type}
+              cards={openingPack.cards}
+              newCardIds={openingPack.newCardIds}
+              onConfirmDraft={handleConfirmDraft}
+            />
+          </LazyBoundary>
         )}
       </>
     );
   }
 
   const isCourtBlocked = phase !== 'game' || modalTab !== null || showBinder;
+  const activeStageAccentHex =
+    isScoring && currentStep
+      ? stepAccentToHex(currentStep.accent)
+      : synergyPreview.activeAbilityUids.size > 0
+        ? '#34d399'
+        : previewCombo
+          ? '#38bdf8'
+          : '#f5c969';
 
   return (
     <div className="relative min-h-[100dvh] screen-safe arena-court-bg flex flex-col overflow-x-hidden select-none">
-      {/* === LAYER 0: FULL-BLEED HIGH-HORIZON PHOTOREALISTIC 3D HERRINGBONE COURT & BRASS LINES === */}
-      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
-        <img
-          src="./assets/arena-court-bg.webp"
-          alt=""
-          fetchPriority="high"
-          className="h-full w-full object-cover object-center"
-        />
-        {/* Clean bottom-dock grounding & subtle top-center depth (leaves corner spotlights & lacquer sheen bright!) */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'linear-gradient(180deg, rgba(5,4,4,0.16) 0%, transparent 18%, transparent 74%, rgba(4,3,3,0.68) 100%)',
-          }}
-        />
-      </div>
-
-      {/* === LAYER 1: 60/120HZ VOLUMETRIC SPOTLIGHT SHAFTS, BOKEH DUST & SCORE EMBERS === */}
-      <ArenaAtmosphereCanvas burstNonce={scoreBurstNonce} intense={isScoring} />
+      {/* === LAYER 0 & 1: REAL-TIME 3D WEBGL2 CHAMPIONSHIP VAULT ARENA, VOLUMETRIC SPOTLIGHTS, BOKEH & SCORE ARCS === */}
+      <Arena3DStage
+        mode="court"
+        intense={isScoring}
+        synergyActive={!isScoring && synergyPreview.activeAbilityUids.size > 0}
+        bossActive={Boolean(activeBossModifier)}
+        accentHex={activeStageAccentHex}
+        progressRatio={progressPct / 100}
+        paused={isCourtBlocked}
+        scoreArcEvent={scoreArcEvent}
+        slamEvent={slamEvent}
+        comboPulseEvent={comboPulseEvent}
+      />
 
       {/* === LAYER 2: FULL-BLEED 3D FLOATING ARENA INTERFACE (ZERO DASHBOARD BOXES) === */}
       <div
         inert={isCourtBlocked || undefined}
         aria-hidden={isCourtBlocked || undefined}
+        data-stage-paused={isCourtBlocked ? 'true' : undefined}
         className="relative z-10 mx-auto w-full max-w-[1440px] flex-1 flex flex-col justify-between px-2 sm:px-4 pb-1.5 sm:pb-2 gap-1.5 sm:gap-2 lg:gap-2.5"
       >
         {/* TOP ARENA SKYLINE: FLOATING SMOKED-GLASS PLAQUE + SUSPENDED 3D HALO BOARD + 3D BRASS SLAB PEDESTAL */}
@@ -876,16 +1166,16 @@ export default function App() {
               soundOn={soundOn}
               isScoring={isScoring}
               activeBossModifier={activeBossModifier}
-              onOpenDeck={() => setModalTab('deck')}
-              onOpenPlaybook={() => setModalTab('playbook')}
-              onOpenBinder={() => setShowBinder(true)}
+              onOpenDeck={handleOpenDeck}
+              onOpenPlaybook={handleOpenPlaybook}
+              onOpenBinder={handleOpenBinder}
               onToggleSound={toggleSound}
               onReturnTitle={returnToTitle}
             />
           </div>
 
           {/* Center Hero: Variation B Sculpted 3D Carbon-Fiber Arena Halo Jumbotron */}
-          <div className="lg:col-span-4 flex items-start justify-center">
+          <div ref={jumbotronContainerRef} className="lg:col-span-4 flex items-start justify-center">
             <ArenaHaloJumbotron
               score={quarterScore}
               target={currentTarget}
@@ -896,11 +1186,11 @@ export default function App() {
           </div>
 
           {/* Right Flank: 3D Illuminated Brushed-Brass & Frosted Acrylic Slab Pedestal */}
-          <div className="lg:col-span-4 lg:pt-2">
+          <div ref={pedestalContainerRef} className="lg:col-span-4 lg:pt-2">
             <SlabPedestal
               slabs={slabs}
               maxSlabs={MAX_SLABS}
-              activeSlabIds={isScoring ? new Set<string>() : synergyPreview.activeSlabIds}
+              activeSlabIds={isScoring ? EMPTY_SLAB_IDS : synergyPreview.activeSlabIds}
               pulsingSlabId={
                 currentStep?.sourceType === 'slab' ? currentStep.sourceUid ?? null : null
               }
@@ -909,7 +1199,11 @@ export default function App() {
         </div>
 
         {/* OPEN CENTER COURT: FLOATING SMOKED-GLASS COMBO BANNER DIRECTLY OVER INLAID BRASS HALFCOURT */}
-        <div className="relative flex-1 flex flex-col items-center justify-center py-0.5 sm:py-1.5 min-h-[82px] sm:min-h-[120px]">
+        <div
+          className={`relative flex-1 flex flex-col items-center justify-center min-h-[82px] sm:min-h-[120px] ${
+            isScoring ? 'py-0 sm:py-1' : 'py-0.5 sm:py-1.5'
+          }`}
+        >
           <CenterComboBanner
             scoringCombo={scoring ? scoring.result.combo : null}
             currentStep={currentStep}
@@ -926,33 +1220,42 @@ export default function App() {
           {/* Active Scoring Lineup Cards Popping Directly Onto the Lacquered Hardwood */}
           {scoring && scoring.played.length > 0 && (
             <div className="relative z-10 w-full overflow-x-auto no-scrollbar sm:overflow-visible">
-              <div className="mx-auto w-fit flex flex-nowrap sm:flex-wrap items-center justify-center gap-x-2.5 gap-y-11 pt-11 pb-2 px-3 sm:px-0">
-                {scoring.played.map((card) => (
-                  <div
-                    key={card.uid}
-                    ref={(el) => {
-                      scoringCardRefs.current[card.uid] = el;
-                    }}
-                    className="shrink-0 animate-card-pop"
-                  >
-                    <ChromeCard
-                      card={card}
-                      compact
-                      highlighting={currentStep?.sourceUid === card.uid}
-                      badgeText={
-                        currentStep?.sourceUid === card.uid
-                          ? currentStep.sourceType === 'rival'
-                            ? 'LOCKED!'
-                            : currentStep.sourceType === 'refractor'
-                              ? 'FOIL!'
-                              : currentStep.sourceType === 'ability'
-                                ? 'ABILITY!'
-                                : 'SCORING!'
-                          : undefined
-                      }
-                    />
-                  </div>
-                ))}
+              <div className="mx-auto w-fit flex flex-nowrap sm:flex-wrap items-center justify-center gap-x-2.5 gap-y-12 pt-[76px] pb-3 sm:pb-2 px-9 sm:px-0">
+                {scoring.played.map((card) => {
+                  const isHighlighted = currentStep?.sourceUid === card.uid;
+                  return (
+                    <div
+                      key={card.uid}
+                      ref={(el) => {
+                        scoringCardRefs.current[card.uid] = el;
+                      }}
+                      className={`relative shrink-0 animate-card-pop ${
+                        isHighlighted ? 'z-30' : 'z-10'
+                      }`}
+                    >
+                      <ChromeCard
+                        card={card}
+                        compact
+                        highlighting={isHighlighted}
+                        scorePopKey={isHighlighted ? scoring.stepIdx : undefined}
+                        scorePopText={
+                          isHighlighted ? formatStepPopText(currentStep) : undefined
+                        }
+                        badgeText={
+                          isHighlighted
+                            ? currentStep.sourceType === 'rival'
+                              ? 'LOCKED!'
+                              : currentStep.sourceType === 'refractor'
+                                ? 'FOIL!'
+                                : currentStep.sourceType === 'ability'
+                                  ? 'ABILITY!'
+                                  : 'SCORING!'
+                            : undefined
+                        }
+                      />
+                    </div>
+                  );
+                })}
               </div>
             </div>
           )}
@@ -991,7 +1294,7 @@ export default function App() {
                   onClick={handleRunPlay}
                   className={`h-11 sm:h-12 flex-1 sm:flex-none flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-4 sm:px-8 font-display text-sm sm:text-base tracking-wide whitespace-nowrap transition-all ${
                     selectedCards.length > 0 && possessionsLeft > 0
-                      ? 'btn-bevel-gold cursor-pointer'
+                      ? 'btn-bevel-gold btn-ready-sheen cursor-pointer'
                       : 'btn-bevel-disabled cursor-not-allowed'
                   }`}
                 >
@@ -1018,9 +1321,10 @@ export default function App() {
               <div className="order-3 flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() =>
-                    setSortMode((m) => (m === 'position' ? 'rarity' : 'position'))
-                  }
+                  onClick={() => {
+                    sfx.playButtonClick('ui');
+                    setSortMode((m) => (m === 'position' ? 'rarity' : 'position'));
+                  }}
                   className="vault-pill h-9 sm:h-12 flex items-center gap-1.5 rounded-full hover:brightness-125 px-3 sm:px-4 text-[10px] sm:text-[11px] font-hud font-bold uppercase tracking-wider text-slate-100 cursor-pointer transition-all"
                 >
                   <ArrowUpDown className="w-3.5 h-3.5 text-amber-300" />
@@ -1031,6 +1335,7 @@ export default function App() {
                     type="button"
                     onClick={() => {
                       sfx.playCardSelect(false);
+                      selectedUidsRef.current = [];
                       setSelectedUids([]);
                     }}
                     className="vault-pill h-9 sm:h-12 rounded-full hover:brightness-125 px-3 sm:px-4 text-[10px] sm:text-[11px] font-hud font-bold uppercase tracking-wider text-slate-200 hover:text-white cursor-pointer transition-all"
@@ -1097,17 +1402,27 @@ export default function App() {
               {/* Single-Row Card Track (fits 7 cards cleanly at 1024/1280/1440; left-aligned snap-start on iPhone; pt-12 clears lifted emerald halo) */}
               <div className="relative z-10 overflow-x-auto no-scrollbar snap-x snap-proximity scroll-pl-3">
                 <div className="mx-auto w-fit flex flex-nowrap items-end gap-x-2 lg:gap-x-1.5 xl:gap-x-2.5 pt-12 pb-4 px-3 sm:px-4 lg:px-2 xl:px-6">
-                  {sortedHand.map((card) => (
-                    <div key={card.uid} className="shrink-0 snap-start">
-                      <ChromeCard
-                        card={card}
-                        selected={selectedUids.includes(card.uid)}
-                        abilityActive={synergyPreview.activeAbilityUids.has(card.uid)}
-                        disabled={isScoring}
-                        onClick={() => toggleSelectCard(card.uid)}
-                      />
-                    </div>
-                  ))}
+                  {sortedHand.map((card, idx) => {
+                    const count = sortedHand.length;
+                    const centerOffset = idx - (count - 1) / 2;
+                    const fanAngleDeg = count >= 3 ? centerOffset * 0.52 : 0;
+                    const fanOffsetY = count >= 3 ? Math.round(centerOffset * centerOffset * 0.45) : 0;
+                    const panPosition = count > 1 ? (idx / (count - 1) - 0.5) * 1.1 : 0;
+                    return (
+                      <div key={card.uid} className="shrink-0 snap-start">
+                        <ChromeCard
+                          card={card}
+                          selected={selectedUids.includes(card.uid)}
+                          abilityActive={synergyPreview.activeAbilityUids.has(card.uid)}
+                          disabled={isScoring}
+                          fanAngleDeg={fanAngleDeg}
+                          fanOffsetY={fanOffsetY}
+                          panPosition={panPosition}
+                          onSelectCard={toggleSelectCard}
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1123,7 +1438,14 @@ export default function App() {
 
       {/* === QUARTER CLEAR OVERLAY === */}
       {phase === 'quarter_clear' && quarterPayout && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/85 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
+        <div
+          ref={quarterClearDialogRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Quarter Victory"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/85 backdrop-blur-md modal-safe-backdrop overflow-y-auto outline-none"
+        >
           <div className="vault-glass my-auto w-full max-w-md rounded-2xl border-2 border-amber-300/60 p-6 text-center shadow-[0_0_70px_rgba(251,191,36,0.3)] animate-card-pop">
             <div className="text-4xl mb-2">🏀🔥</div>
             <div className="text-xs font-hud font-bold uppercase tracking-[0.25em] text-cyan-300">
@@ -1189,7 +1511,14 @@ export default function App() {
 
       {/* === CHAMPIONSHIP VICTORY OVERLAY === */}
       {phase === 'victory' && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
+        <div
+          ref={victoryDialogRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label={mode === 'playoffs' ? 'Championship Victory' : 'Showcase Victory'}
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto outline-none"
+        >
           <div className="vault-glass my-auto w-full max-w-lg rounded-2xl border-2 border-amber-300 p-5 sm:p-7 text-center shadow-[0_0_80px_rgba(251,191,36,0.45)] animate-card-pop">
             <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-amber-400/20 border-2 border-amber-300 mb-3">
               <Trophy className="w-9 h-9 text-amber-300" />
@@ -1246,7 +1575,14 @@ export default function App() {
 
       {/* === GAME OVER OVERLAY === */}
       {phase === 'gameover' && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
+        <div
+          ref={gameOverDialogRef}
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Game Over"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto outline-none"
+        >
           <div className="vault-glass my-auto w-full max-w-md rounded-2xl border border-rose-500/50 p-6 text-center shadow-2xl animate-card-pop">
             <div className="text-4xl mb-2">🚨🏀</div>
             <div className="text-xs font-hud font-bold uppercase tracking-[0.22em] text-rose-400">
@@ -1295,20 +1631,35 @@ export default function App() {
         </div>
       )}
 
-      {/* === DECK & PLAYBOOK MODAL === */}
+      {/* === DECK & PLAYBOOK MODAL & 300-CARD COLLECTION BINDER (Retryable ErrorBoundary + Lazy Chunks) === */}
       {modalTab && (
-        <DeckAndPlaybookModal
-          initialTab={modalTab}
-          deck={deck}
-          drawPileUids={new Set(drawPile.map((c) => c.uid))}
-          comboLevels={comboLevels}
-          onClose={() => setModalTab(null)}
-        />
+        <LazyBoundary
+          kind="modal"
+          label="Deck and Playbook"
+          onDismiss={handleCloseModalTab}
+          onRetry={handleRetryDeck}
+          resetKey={`deck_${modalTab}_${deckRetryEpoch}`}
+        >
+          <DeckAndPlaybookModal
+            initialTab={modalTab}
+            deck={deck}
+            drawPileUids={drawPileUids}
+            comboLevels={comboLevels}
+            onClose={handleCloseModalTab}
+          />
+        </LazyBoundary>
       )}
 
-      {/* === 300-CARD COLLECTION BINDER MODAL === */}
       {showBinder && (
-        <CollectionBinderModal binder={binder} onClose={() => setShowBinder(false)} />
+        <LazyBoundary
+          kind="modal"
+          label="Set Binder"
+          onDismiss={handleCloseBinder}
+          onRetry={handleRetryBinder}
+          resetKey={`court_binder_${binderRetryEpoch}`}
+        >
+          <CollectionBinderModal binder={binder} onClose={handleCloseBinder} />
+        </LazyBoundary>
       )}
     </div>
   );

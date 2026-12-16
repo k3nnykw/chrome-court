@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   RefreshCw,
@@ -11,6 +11,15 @@ import {
 import { PACK_CONFIGS } from '../data/packs';
 import { getNextRefractorTier, REFRACTORS } from '../data/refractors';
 import {
+  CUT_COST,
+  DRILL_COST,
+  FOIL_LAB_PTS_BONUS,
+  MAX_SLABS,
+  MIN_DECK_SIZE,
+  REROLL_COST,
+} from '../data/shopConstants';
+import { sfx } from '../utils/sound';
+import {
   COMBO_BY_ID,
   DRILL_MULT_PER_LEVEL,
   DRILL_PTS_PER_LEVEL,
@@ -21,12 +30,7 @@ import { ChromeCard } from './ChromeCard';
 import { PsaSlab } from './PsaSlab';
 import { VaultBackdrop } from './VaultBackdrop';
 
-export const MAX_SLABS = 5;
-export const CUT_COST = 4;
-export const REROLL_COST = 3;
-export const DRILL_COST = 5;
-export const MIN_DECK_SIZE = 8;
-export const FOIL_LAB_PTS_BONUS = 10;
+export { CUT_COST, DRILL_COST, FOIL_LAB_PTS_BONUS, MAX_SLABS, MIN_DECK_SIZE, REROLL_COST };
 
 const PACK_TIER_ACCENTS: Record<PackType, { rim: string; glow: string }> = {
   blaster: {
@@ -52,6 +56,7 @@ interface HobbyShopProps {
   comboLevels: ComboLevels;
   nextRival: RivalTeam;
   nextQuarter: number; // 1-4
+  paused?: boolean;
   onBuyPack: (packType: PackType) => void;
   onBuySlab: (slab: SlabTemplate) => void;
   onBuyDrill: (comboId: string) => void;
@@ -71,6 +76,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
   comboLevels,
   nextRival,
   nextQuarter,
+  paused = false,
   onBuyPack,
   onBuySlab,
   onBuyDrill,
@@ -91,17 +97,28 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
   const nextTarget = nextRival.quarterTargets[nextQuarter - 1];
   const projectedInterest = Math.min(5, Math.floor(cash / 5));
 
-  const upgradeableCards = [...deck].sort(
-    (a, b) => REFRACTORS[b.refractor].tierIndex - REFRACTORS[a.refractor].tierIndex
+  const upgradeableCards = useMemo(
+    () =>
+      [...deck].sort(
+        (a, b) => REFRACTORS[b.refractor].tierIndex - REFRACTORS[a.refractor].tierIndex
+      ),
+    [deck]
   );
 
-  const cuttableCards = [...deck].sort(
-    (a, b) => REFRACTORS[a.refractor].tierIndex - REFRACTORS[b.refractor].tierIndex
+  const cuttableCards = useMemo(
+    () =>
+      [...deck].sort(
+        (a, b) => REFRACTORS[a.refractor].tierIndex - REFRACTORS[b.refractor].tierIndex
+      ),
+    [deck]
   );
 
   return (
-    <div className="relative min-h-[100dvh] screen-safe arena-bg overflow-x-hidden flex flex-col">
-      <VaultBackdrop dimmed />
+    <div
+      data-stage-paused={paused ? 'true' : undefined}
+      className="relative min-h-[100dvh] screen-safe arena-bg overflow-x-hidden flex flex-col"
+    >
+      <VaultBackdrop dimmed paused={paused} />
 
       <div className="relative z-10 flex-1 px-3 sm:px-6 py-4 sm:py-5">
       <div className="mx-auto max-w-6xl">
@@ -132,8 +149,11 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
 
             <button
               type="button"
-              onClick={onContinue}
-              className="btn-bevel-gold flex items-center gap-2 rounded-xl px-5 sm:px-6 py-3 font-display text-sm sm:text-base cursor-pointer transition-all"
+              onClick={() => {
+                sfx.playButtonClick('primary');
+                onContinue();
+              }}
+              className="btn-bevel-gold btn-ready-sheen flex items-center gap-2 rounded-xl px-5 sm:px-6 py-3 font-display text-sm sm:text-base cursor-pointer transition-all"
             >
               <span>
                 TIP OFF Q{nextQuarter} ({nextTarget.toLocaleString()} PTS)
@@ -171,7 +191,8 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
             </div>
             {nextQuarter === 4 && (
               <div className="px-2.5 py-1 rounded-lg bg-rose-950/80 border border-rose-400/50 text-rose-100 font-hud font-semibold">
-                🚨 Q4 BOSS ({nextRival.bossModifier.name}): {nextRival.bossModifier.description}
+                🚨 Q4 BOSS ({nextRival.bossModifier.name}):{' '}
+                {nextRival.bossModifier.description.replace(/^Q4\s+Boss:\s*/i, '')}
               </div>
             )}
           </div>
@@ -181,7 +202,11 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
         <div className="mt-4 flex flex-wrap gap-2">
           <button
             type="button"
-            onClick={() => setActiveStation('shop')}
+            aria-pressed={activeStation === 'shop'}
+            onClick={() => {
+              sfx.playButtonClick('ui');
+              setActiveStation('shop');
+            }}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl font-hud text-xs sm:text-sm font-bold uppercase tracking-wider cursor-pointer transition-all ${
               activeStation === 'shop'
                 ? 'btn-bevel-cyan'
@@ -193,7 +218,11 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setActiveStation('upgrade')}
+            aria-pressed={activeStation === 'upgrade'}
+            onClick={() => {
+              sfx.playButtonClick('ui');
+              setActiveStation('upgrade');
+            }}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl font-hud text-xs sm:text-sm font-bold uppercase tracking-wider cursor-pointer transition-all ${
               activeStation === 'upgrade'
                 ? 'btn-bevel-gold'
@@ -205,7 +234,11 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setActiveStation('cut')}
+            aria-pressed={activeStation === 'cut'}
+            onClick={() => {
+              sfx.playButtonClick('ui');
+              setActiveStation('cut');
+            }}
             className={`flex items-center gap-2 px-4 py-2 rounded-xl font-hud text-xs sm:text-sm font-bold uppercase tracking-wider cursor-pointer transition-all ${
               activeStation === 'cut'
                 ? 'btn-bevel-crimson'
@@ -462,7 +495,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
                 const canUpgrade = nextTier !== null && cash >= cost;
                 return (
                   <div key={card.uid} className="flex flex-col items-center gap-2">
-                    <ChromeCard card={card} compact />
+                    <ChromeCard card={card} compact lazyImage />
                     {nextTier ? (
                       <button
                         type="button"
@@ -514,7 +547,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
                 const canCut = cash >= CUT_COST && deck.length > MIN_DECK_SIZE;
                 return (
                   <div key={card.uid} className="flex flex-col items-center gap-2">
-                    <ChromeCard card={card} compact />
+                    <ChromeCard card={card} compact lazyImage />
                     <button
                       type="button"
                       disabled={!canCut}

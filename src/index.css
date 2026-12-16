@@ -531,16 +531,163 @@
   }
 
   .animate-card-pop {
-    animation: cardPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    animation: cardPop 0.38s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+  }
+
+  .animate-card-3d-flip {
+    animation: card3DFlip 0.48s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+    transform-style: preserve-3d;
   }
 
   .animate-score-pulse {
-    animation: scorePulse 0.32s ease-out;
+    animation: scorePulse 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .animate-score-float {
+    animation: scoreFloatUp 0.46s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  }
+
+  .animate-step-pop {
+    animation: stepPopIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 
   .animate-pack-shake:hover {
     animation: packShake 0.45s ease-in-out infinite;
   }
+
+  .animate-tear-strip {
+    animation: packTearStrip 0.34s cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  .animate-pack-fissure {
+    animation: packLightFissure 0.36s ease-out forwards;
+  }
+
+  /* Living 3D UI micro-motion (strictly GPU transform/opacity — zero layout thrash) */
+  .arena-halo-rig {
+    animation: haloRigFloat 6.8s ease-in-out infinite;
+  }
+
+  .halo-screen-sheen {
+    background: linear-gradient(
+      112deg,
+      transparent 36%,
+      rgba(255, 248, 224, 0.09) 48%,
+      rgba(186, 230, 253, 0.08) 52%,
+      transparent 64%
+    );
+    transform: translateX(-110%);
+    animation: glassSheenSweep 7.5s ease-in-out infinite;
+  }
+
+  .led-bar-shimmer {
+    background: linear-gradient(
+      90deg,
+      transparent 0%,
+      rgba(255, 255, 255, 0.38) 50%,
+      transparent 100%
+    );
+    transform: translateX(-120%);
+    animation: ledSweep 3.4s ease-in-out infinite;
+  }
+
+  .slab-crystal-sheen {
+    background: linear-gradient(
+      118deg,
+      transparent 32%,
+      rgba(255, 252, 235, 0.22) 48%,
+      rgba(255, 255, 255, 0.34) 50%,
+      transparent 66%
+    );
+    transform: translateX(-130%);
+    animation: glassSheenSweep 6.2s ease-in-out infinite;
+  }
+
+  .card-living-glint {
+    background: linear-gradient(
+      118deg,
+      transparent 34%,
+      rgba(255, 248, 220, 0.28) 48%,
+      rgba(255, 255, 255, 0.44) 51%,
+      transparent 66%
+    );
+    mix-blend-mode: screen;
+    transform: translateX(-135%);
+    animation: cardGlintSweep 4.8s ease-in-out infinite;
+  }
+
+  /* Subtle traveling brushed-gold specular sheen on ready RUN PLAY! CTA */
+  .btn-ready-sheen {
+    position: relative;
+    overflow: hidden;
+  }
+
+  .btn-ready-sheen::after {
+    content: '';
+    pointer-events: none;
+    position: absolute;
+    inset: -2px;
+    background: linear-gradient(
+      110deg,
+      transparent 32%,
+      rgba(255, 252, 235, 0.45) 48%,
+      rgba(255, 255, 255, 0.62) 51%,
+      transparent 65%
+    );
+    transform: translateX(-130%);
+    animation: buttonSheenSweep 4.2s ease-in-out infinite;
+  }
+}
+
+/* iOS WebKit / Mobile GPU Compositor Optimization:
+   Eliminates all stacked backdrop-filter render-target blits over the live WebGL2 canvas on mobile/touch GPUs
+   while preserving Variation B dark-obsidian smoked glass depth & brushed-brass rim highlights */
+@media (pointer: coarse), (max-width: 1023px) {
+  .vault-glass,
+  .vault-pill,
+  .brass-pedestal,
+  .modal-safe-backdrop,
+  .backdrop-blur-md,
+  .backdrop-blur-sm {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+
+  .vault-plaque {
+    background: linear-gradient(
+      165deg,
+      rgba(28, 23, 22, 0.88) 0%,
+      rgba(13, 12, 15, 0.93) 58%,
+      rgba(8, 7, 10, 0.96) 100%
+    );
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  .vault-combo-banner {
+    background:
+      radial-gradient(ellipse 68% 58% at 50% 100%, rgba(251, 191, 36, 0.24), transparent 72%),
+      linear-gradient(
+        180deg,
+        rgba(22, 19, 18, 0.88) 0%,
+        rgba(11, 10, 13, 0.93) 54%,
+        rgba(7, 7, 10, 0.96) 100%
+      );
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Pause background stage CSS keyframe animations while a full-screen modal overlays the stage (locked 120Hz modal scroll on iPhone 14 Pro) */
+[data-stage-paused="true"] .arena-halo-rig,
+[data-stage-paused="true"] .halo-screen-sheen,
+[data-stage-paused="true"] .led-bar-shimmer,
+[data-stage-paused="true"] .slab-crystal-sheen,
+[data-stage-paused="true"] .card-living-glint,
+[data-stage-paused="true"] .btn-ready-sheen::after,
+[data-stage-paused="true"] .foil-superfractor,
+[data-stage-paused="true"] .animate-pulse {
+  animation-play-state: paused !important;
 }
 
 @keyframes superSpinPulse {
@@ -567,24 +714,156 @@
   }
 }
 
+@keyframes card3DFlip {
+  0% {
+    transform: perspective(900px) rotateY(96deg) scale(0.88);
+    opacity: 0.35;
+  }
+  55% {
+    transform: perspective(900px) rotateY(-10deg) scale(1.04);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(900px) rotateY(0deg) scale(1);
+    opacity: 1;
+  }
+}
+
 @keyframes scorePulse {
   0% {
     transform: scale(1);
   }
-  45% {
-    transform: scale(1.08);
+  40% {
+    transform: scale(1.09);
   }
   100% {
     transform: scale(1);
   }
 }
 
+@keyframes scoreFloatUp {
+  0% {
+    transform: translateY(2px) scale(0.86);
+    opacity: 0;
+  }
+  25% {
+    transform: translateY(-2px) scale(1.04);
+    opacity: 1;
+  }
+  78% {
+    transform: translateY(-7px) scale(1);
+    opacity: 0.96;
+  }
+  100% {
+    transform: translateY(-10px) scale(0.96);
+    opacity: 0;
+  }
+}
+
+@keyframes stepPopIn {
+  0% {
+    transform: translateY(5px) scale(0.96);
+    opacity: 0;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
 @keyframes packShake {
   0%, 100% { transform: rotate(0deg) scale(1); }
-  20% { transform: rotate(-3deg) scale(1.03); }
-  40% { transform: rotate(3deg) scale(1.04); }
-  60% { transform: rotate(-2.5deg) scale(1.03); }
-  80% { transform: rotate(2.5deg) scale(1.02); }
+  20% { transform: rotate(-2.5deg) scale(1.03); }
+  40% { transform: rotate(2.5deg) scale(1.04); }
+  60% { transform: rotate(-2deg) scale(1.03); }
+  80% { transform: rotate(2deg) scale(1.02); }
+}
+
+@keyframes packTearStrip {
+  0% {
+    transform: translateX(0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(120%) translateY(-18px) rotate(16deg);
+    opacity: 0;
+  }
+}
+
+@keyframes packLightFissure {
+  0% {
+    transform: scaleX(0.15) scaleY(0.4);
+    opacity: 0;
+  }
+  50% {
+    transform: scaleX(1.35) scaleY(1.2);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1.8) scaleY(2.2);
+    opacity: 0;
+  }
+}
+
+@keyframes haloRigFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes glassSheenSweep {
+  0%, 58% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+@keyframes ledSweep {
+  0%, 42% {
+    transform: translateX(-120%);
+  }
+  100% {
+    transform: translateX(140%);
+  }
+}
+
+@keyframes cardGlintSweep {
+  0%, 60% {
+    transform: translateX(-135%);
+  }
+  100% {
+    transform: translateX(135%);
+  }
+}
+
+@keyframes buttonSheenSweep {
+  0%, 62% {
+    transform: translateX(-130%);
+  }
+  100% {
+    transform: translateX(130%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+
+  .btn-bevel-gold:active:not(:disabled),
+  .btn-bevel-cyan:active:not(:disabled),
+  .btn-bevel-crimson:active:not(:disabled) {
+    transform: none !important;
+  }
 }
 
 /* Custom sleek scrollbars */
