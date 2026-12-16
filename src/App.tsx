@@ -1,22 +1,17 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
-  BookOpen,
-  Layers,
   Play,
   RefreshCw,
   RotateCcw,
-  Sparkles,
   Trophy,
-  Volume2,
-  VolumeX,
   ArrowUpDown,
-  Home,
 } from 'lucide-react';
+import { ArenaAtmosphereCanvas } from './components/ArenaAtmosphereCanvas';
 import { ArenaHaloJumbotron } from './components/ArenaHaloJumbotron';
+import { CenterComboBanner } from './components/CenterComboBanner';
 import { ChromeCard } from './components/ChromeCard';
 import { CollectionBinderModal } from './components/CollectionBinderModal';
-import { CourtBackdrop } from './components/CourtBackdrop';
 import { CustomRookieModal } from './components/CustomRookieModal';
 import { DeckAndPlaybookModal } from './components/DeckAndPlaybookModal';
 import {
@@ -27,8 +22,9 @@ import {
   MIN_DECK_SIZE,
   REROLL_COST,
 } from './components/HobbyShop';
+import { MatchupPlaque } from './components/MatchupPlaque';
 import { PackRipperModal } from './components/PackRipperModal';
-import { PsaSlab } from './components/PsaSlab';
+import { SlabPedestal } from './components/SlabPedestal';
 import { TitleScreen } from './components/TitleScreen';
 import { PACK_CONFIGS } from './data/packs';
 import { MODERN_PLAYERS } from './data/players';
@@ -37,7 +33,6 @@ import { PLAYOFF_RIVALS, QUICK_GAME_RIVAL } from './data/rivals';
 import { PSA_SLABS } from './data/slabs';
 import {
   ALL_PLAY_COMBOS,
-  COMBO_BY_ID,
   evaluatePossession,
   generatePackCards,
   generateStarterDeck,
@@ -137,8 +132,10 @@ export default function App() {
   // Consolidated Scoring Playback State
   const [scoring, setScoring] = useState<ScoringPlayback | null>(null);
   const [lastPlaySlam, setLastPlaySlam] = useState<number | null>(null);
+  const [scoreBurstNonce, setScoreBurstNonce] = useState(0);
   const scoringTimersRef = useRef<number[]>([]);
   const isScoringRef = useRef(false);
+  const scoringCardRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   // Quarter Clear Summary
   const [quarterPayout, setQuarterPayout] = useState<{
@@ -164,7 +161,6 @@ export default function App() {
     () => MODERN_PLAYERS.reduce((acc, p) => acc + (binder[p.id] ? 1 : 0), 0),
     [binder]
   );
-  const [failedRivalLogo, setFailedRivalLogo] = useState<string | null>(null);
 
   const isScoring = scoring !== null;
   const rivalsList: RivalTeam[] = mode === 'quick' ? [QUICK_GAME_RIVAL] : PLAYOFF_RIVALS;
@@ -192,6 +188,7 @@ export default function App() {
   }, []);
 
   const returnToTitle = () => {
+    confetti.reset();
     clearScoringTimers();
     isScoringRef.current = false;
     setScoring(null);
@@ -261,6 +258,7 @@ export default function App() {
   };
 
   const handleStartGame = (selectedMode: GameMode) => {
+    confetti.reset();
     sfx.playBuzzerWin();
     const starter = generateStarterDeck(hof.savedRookies);
     setBinder((prev) => recordCardsInBinder(prev, starter));
@@ -407,6 +405,7 @@ export default function App() {
     const cashAfterPlay = startingCashBeforePlay + result.cashEarned;
     setQuarterScore(newQuarterScore);
     setLastPlaySlam(result.totalScore);
+    setScoreBurstNonce((n) => n + 1);
     setLastComboId(result.combo.id);
     setUsedComboIds((prev) =>
       prev.includes(result.combo.id) ? prev : [...prev, result.combo.id]
@@ -584,6 +583,7 @@ export default function App() {
 
   const enterHobbyShop = () => {
     if (phase !== 'quarter_clear') return;
+    confetti.reset();
     sfx.playCashRegister();
     setQuarterPayout(null);
     setModalTab(null);
@@ -735,6 +735,20 @@ export default function App() {
     ? scoring.result.steps[Math.min(scoring.stepIdx, scoring.result.steps.length - 1)] ?? null
     : null;
 
+  useEffect(() => {
+    if (!isScoring || !currentStep?.sourceUid) return;
+    const el = scoringCardRefs.current[currentStep.sourceUid];
+    if (!el) return;
+    const reducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({
+      inline: 'center',
+      block: 'nearest',
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    });
+  }, [isScoring, currentStep?.sourceUid]);
+
   const progressPct = Math.min(100, Math.round((quarterScore / currentTarget) * 100));
 
   // === RENDER SCREENS ===
@@ -792,6 +806,7 @@ export default function App() {
             onCutCard={handleCutCard}
             onContinue={() => {
               if (phase !== 'shop') return;
+              confetti.reset();
               startQuarter(
                 deck,
                 slabs,
@@ -817,144 +832,60 @@ export default function App() {
   const isCourtBlocked = phase !== 'game' || modalTab !== null || showBinder;
 
   return (
-    <div className="min-h-[100dvh] arena-bg flex flex-col px-2 sm:px-4 py-2 select-none">
+    <div className="relative min-h-[100dvh] screen-safe arena-court-bg flex flex-col overflow-x-hidden select-none">
+      {/* === LAYER 0: FULL-BLEED HIGH-HORIZON PHOTOREALISTIC 3D HERRINGBONE COURT & BRASS LINES === */}
+      <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+        <img
+          src="./assets/arena-court-bg.webp"
+          alt=""
+          fetchPriority="high"
+          className="h-full w-full object-cover object-center"
+        />
+        {/* Clean bottom-dock grounding & subtle top-center depth (leaves corner spotlights & lacquer sheen bright!) */}
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(5,4,4,0.16) 0%, transparent 18%, transparent 74%, rgba(4,3,3,0.68) 100%)',
+          }}
+        />
+      </div>
+
+      {/* === LAYER 1: 60/120HZ VOLUMETRIC SPOTLIGHT SHAFTS, BOKEH DUST & SCORE EMBERS === */}
+      <ArenaAtmosphereCanvas burstNonce={scoreBurstNonce} intense={isScoring} />
+
+      {/* === LAYER 2: FULL-BLEED 3D FLOATING ARENA INTERFACE (ZERO DASHBOARD BOXES) === */}
       <div
         inert={isCourtBlocked || undefined}
         aria-hidden={isCourtBlocked || undefined}
-        className="mx-auto w-full max-w-[1400px] flex-1 flex flex-col gap-2.5"
+        className="relative z-10 mx-auto w-full max-w-[1440px] flex-1 flex flex-col justify-between px-2 sm:px-4 pb-1.5 sm:pb-2 gap-1.5 sm:gap-2 lg:gap-2.5"
       >
-        {/* === TOP ARENA BAR: SMOKED-GLASS MATCHUP + VARIATION B HALO JUMBOTRON + BRASS SLAB PEDESTAL === */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-2.5 items-stretch">
-          {/* Left: Smoked-Glass Matchup Plaque + Cash & Vault Utility */}
-          <div className="lg:col-span-4 vault-glass rounded-2xl p-3 flex flex-col justify-between gap-2">
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="text-[9.5px] font-hud font-bold uppercase tracking-[0.2em] text-amber-300/90 truncate">
-                    {currentRival.roundTitle}
-                  </div>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    {currentRival.logoUrl && failedRivalLogo !== currentRival.logoUrl ? (
-                      <img
-                        src={currentRival.logoUrl}
-                        alt={currentRival.name}
-                        referrerPolicy="no-referrer"
-                        onError={() => setFailedRivalLogo(currentRival.logoUrl)}
-                        className="w-6 h-6 object-contain shrink-0 drop-shadow-[0_2px_6px_rgba(0,0,0,0.8)]"
-                      />
-                    ) : (
-                      <span className="text-base leading-none shrink-0">
-                        {currentRival.mascotEmoji}
-                      </span>
-                    )}
-                    <h2 className="font-display text-sm sm:text-base text-white truncate">
-                      vs. {currentRival.name}
-                    </h2>
-                  </div>
-                </div>
-
-                <div className="shrink-0 px-2.5 py-1 rounded-lg bg-gradient-to-b from-amber-200 via-amber-400 to-amber-600 text-slate-950 font-display text-xs shadow-[inset_0_1px_0_rgba(255,255,255,0.6),0_3px_10px_rgba(0,0,0,0.6)]">
-                  Q{quarter} / 4
-                </div>
-              </div>
-
-              {/* Slim Inlaid Brass Matchup Progress Bar */}
-              <div className="mt-2 h-1.5 w-full rounded-full bg-black/75 border border-amber-200/20 overflow-hidden shadow-inner">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-600 via-amber-300 to-yellow-100 transition-all duration-500 shadow-[0_0_8px_rgba(251,191,36,0.75)]"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-
-              {activeBossModifier && (
-                <div className="mt-1.5 rounded-lg bg-rose-950/80 border border-rose-400/45 px-2 py-1 text-[10px] text-rose-200 leading-snug shadow-inner">
-                  <strong className="text-rose-300 font-hud uppercase">
-                    🚨 Q4 BOSS ({activeBossModifier.name}):
-                  </strong>{' '}
-                  {activeBossModifier.description}
-                </div>
-              )}
-            </div>
-
-            {/* Cash, Draw Pile & Compact Smoked-Glass Utility Strip */}
-            <div className="space-y-1.5">
-              <div className="grid grid-cols-2 gap-1.5">
-                <div className="rounded-xl border border-emerald-400/30 bg-emerald-950/45 px-2.5 py-1 flex items-center justify-between shadow-inner">
-                  <span className="text-[9px] font-hud font-bold uppercase tracking-wider text-emerald-300/90">
-                    Cash
-                  </span>
-                  <span className="font-display text-base text-emerald-300">${cash}</span>
-                </div>
-                <div className="rounded-xl border border-cyan-400/25 bg-black/45 px-2.5 py-1 flex items-center justify-between shadow-inner">
-                  <span className="text-[9px] font-hud font-bold uppercase tracking-wider text-cyan-300/90">
-                    Draw
-                  </span>
-                  <span className="font-display text-base text-white">
-                    {drawPile.length}
-                    <span className="text-[11px] text-slate-400">/{deck.length}</span>
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-5 gap-1">
-                <button
-                  type="button"
-                  disabled={isScoring}
-                  onClick={() => setModalTab('deck')}
-                  className="vault-pill flex flex-col items-center justify-center py-1 rounded-lg hover:brightness-125 disabled:opacity-45 text-[8.5px] font-hud font-bold text-cyan-200 cursor-pointer disabled:cursor-not-allowed transition-all"
-                  title="Inspect My Deck"
-                >
-                  <Layers className="w-3.5 h-3.5 mb-0.5" />
-                  DECK
-                </button>
-                <button
-                  type="button"
-                  disabled={isScoring}
-                  onClick={() => setModalTab('playbook')}
-                  className="vault-pill flex flex-col items-center justify-center py-1 rounded-lg hover:brightness-125 disabled:opacity-45 text-[8.5px] font-hud font-bold text-amber-200 cursor-pointer disabled:cursor-not-allowed transition-all"
-                  title="View Combos & Refractors"
-                >
-                  <BookOpen className="w-3.5 h-3.5 mb-0.5" />
-                  COMBOS
-                </button>
-                <button
-                  type="button"
-                  disabled={isScoring}
-                  onClick={() => setShowBinder(true)}
-                  className="vault-pill flex flex-col items-center justify-center py-1 rounded-lg hover:brightness-125 disabled:opacity-45 text-[8.5px] font-hud font-bold text-emerald-200 cursor-pointer disabled:cursor-not-allowed transition-all"
-                  title={`2025-26 Topps Chrome Set Binder (${collectedCount}/300)`}
-                >
-                  <Sparkles className="w-3.5 h-3.5 mb-0.5" />
-                  SET
-                </button>
-                <button
-                  type="button"
-                  onClick={toggleSound}
-                  className="vault-pill flex flex-col items-center justify-center py-1 rounded-lg hover:brightness-125 text-[8.5px] font-hud font-bold text-slate-200 cursor-pointer transition-all"
-                  title="Toggle Sound"
-                >
-                  {soundOn ? (
-                    <Volume2 className="w-3.5 h-3.5 mb-0.5 text-cyan-300" />
-                  ) : (
-                    <VolumeX className="w-3.5 h-3.5 mb-0.5 text-slate-500" />
-                  )}
-                  SFX
-                </button>
-                <button
-                  type="button"
-                  onClick={returnToTitle}
-                  className="vault-pill flex flex-col items-center justify-center py-1 rounded-lg hover:border-rose-400/50 hover:text-rose-200 text-[8.5px] font-hud font-bold text-slate-300 cursor-pointer transition-all"
-                  title="Return to Title Screen"
-                >
-                  <Home className="w-3.5 h-3.5 mb-0.5" />
-                  MENU
-                </button>
-              </div>
-            </div>
+        {/* TOP ARENA SKYLINE: FLOATING SMOKED-GLASS PLAQUE + SUSPENDED 3D HALO BOARD + 3D BRASS SLAB PEDESTAL */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-2.5 lg:gap-4 items-start pt-1 lg:pt-0">
+          {/* Left Flank: Floating Smoked-Glass Matchup Plaque & Translucent Utility Pills */}
+          <div className="lg:col-span-4 lg:pt-4">
+            <MatchupPlaque
+              rival={currentRival}
+              quarter={quarter}
+              target={currentTarget}
+              progressPct={progressPct}
+              cash={cash}
+              drawCount={drawPile.length}
+              deckCount={deck.length}
+              collectedCount={collectedCount}
+              soundOn={soundOn}
+              isScoring={isScoring}
+              activeBossModifier={activeBossModifier}
+              onOpenDeck={() => setModalTab('deck')}
+              onOpenPlaybook={() => setModalTab('playbook')}
+              onOpenBinder={() => setShowBinder(true)}
+              onToggleSound={toggleSound}
+              onReturnTitle={returnToTitle}
+            />
           </div>
 
-          {/* Center: Variation B — Sculpted Carbon-Fiber Arena Halo Points Jumbotron */}
-          <div className="lg:col-span-4 flex items-center justify-center">
+          {/* Center Hero: Variation B Sculpted 3D Carbon-Fiber Arena Halo Jumbotron */}
+          <div className="lg:col-span-4 flex items-start justify-center">
             <ArenaHaloJumbotron
               score={quarterScore}
               target={currentTarget}
@@ -964,344 +895,229 @@ export default function App() {
             />
           </div>
 
-          {/* Right: Illuminated Brushed-Brass & Acrylic Graded Slab Pedestal */}
-          <div className="lg:col-span-4 brass-pedestal relative rounded-2xl px-3 pt-2.5 pb-2 flex flex-col justify-between overflow-hidden">
-            <div className="flex items-center justify-between mb-1 px-1">
-              <span className="text-[10px] font-hud font-bold uppercase tracking-[0.18em] text-amber-200">
-                GRADED SLAB PEDESTAL ({slabs.length}/{MAX_SLABS})
-              </span>
-              <span className="text-[9.5px] font-hud text-amber-200/65 uppercase tracking-wider">
-                PSA 10 / BGS 10
-              </span>
-            </div>
+          {/* Right Flank: 3D Illuminated Brushed-Brass & Frosted Acrylic Slab Pedestal */}
+          <div className="lg:col-span-4 lg:pt-2">
+            <SlabPedestal
+              slabs={slabs}
+              maxSlabs={MAX_SLABS}
+              activeSlabIds={isScoring ? new Set<string>() : synergyPreview.activeSlabIds}
+              pulsingSlabId={
+                currentStep?.sourceType === 'slab' ? currentStep.sourceUid ?? null : null
+              }
+            />
+          </div>
+        </div>
 
-            {slabs.length === 0 ? (
-              <div className="flex items-center justify-center gap-2 py-3 px-2 rounded-xl border border-dashed border-amber-300/25 bg-black/30 text-[11px] text-amber-100/70 font-hud text-center">
-                <Sparkles className="w-4 h-4 text-amber-300/80 shrink-0" />
-                <span>Buy Graded Slabs in the Hobby Shop between quarters!</span>
-              </div>
-            ) : (
-              <div className="flex items-center gap-4 sm:gap-5 overflow-x-auto no-scrollbar py-5 px-4">
-                {slabs.map((slab) => (
-                  <div key={slab.id} className="shrink-0">
-                    <PsaSlab
-                      slab={slab}
+        {/* OPEN CENTER COURT: FLOATING SMOKED-GLASS COMBO BANNER DIRECTLY OVER INLAID BRASS HALFCOURT */}
+        <div className="relative flex-1 flex flex-col items-center justify-center py-0.5 sm:py-1.5 min-h-[82px] sm:min-h-[120px]">
+          <CenterComboBanner
+            scoringCombo={scoring ? scoring.result.combo : null}
+            currentStep={currentStep}
+            previewCombo={previewCombo}
+            willBeOnFire={synergyPreview.willBeOnFire}
+            bossCountered={synergyPreview.bossCountered}
+            bossWarning={synergyPreview.bossWarning}
+            activeAbilityCount={synergyPreview.activeAbilityUids.size}
+            activeSlabCount={synergyPreview.activeSlabIds.size}
+            lastPlaySlam={lastPlaySlam}
+            lastComboId={lastComboId}
+          />
+
+          {/* Active Scoring Lineup Cards Popping Directly Onto the Lacquered Hardwood */}
+          {scoring && scoring.played.length > 0 && (
+            <div className="relative z-10 w-full overflow-x-auto no-scrollbar sm:overflow-visible">
+              <div className="mx-auto w-fit flex flex-nowrap sm:flex-wrap items-center justify-center gap-x-2.5 gap-y-11 pt-11 pb-2 px-3 sm:px-0">
+                {scoring.played.map((card) => (
+                  <div
+                    key={card.uid}
+                    ref={(el) => {
+                      scoringCardRefs.current[card.uid] = el;
+                    }}
+                    className="shrink-0 animate-card-pop"
+                  >
+                    <ChromeCard
+                      card={card}
                       compact
-                      pulsing={
-                        (currentStep?.sourceType === 'slab' &&
-                          currentStep.sourceUid === slab.id) ||
-                        (!isScoring && synergyPreview.activeSlabIds.has(slab.id))
+                      highlighting={currentStep?.sourceUid === card.uid}
+                      badgeText={
+                        currentStep?.sourceUid === card.uid
+                          ? currentStep.sourceType === 'rival'
+                            ? 'LOCKED!'
+                            : currentStep.sourceType === 'refractor'
+                              ? 'FOIL!'
+                              : currentStep.sourceType === 'ability'
+                                ? 'ABILITY!'
+                                : 'SCORING!'
+                          : undefined
                       }
                     />
                   </div>
                 ))}
               </div>
-            )}
-
-            {/* Illuminated Brushed-Brass Pedestal Base Rail */}
-            <div className="mt-1.5 h-[4px] w-full rounded-full brass-pedestal-base opacity-90" aria-hidden="true" />
-          </div>
-        </div>
-
-        {/* === CENTER DARK LACQUERED HERRINGBONE HARDWOOD COURT === */}
-        <div className="relative rounded-2xl border border-amber-300/30 hardwood-surface px-2.5 sm:px-4 py-3.5 sm:py-4 shadow-[inset_0_0_75px_rgba(0,0,0,0.78),0_18px_40px_rgba(0,0,0,0.7)] min-h-[184px] flex flex-col items-center justify-center overflow-hidden">
-          <CourtBackdrop />
-
-          {/* Floating Frosted Smoked-Glass Center-Court Combo & Scoring Banner */}
-          <div className="relative z-10 w-full max-w-2xl vault-glass rounded-2xl px-3 sm:px-5 py-2.5 sm:py-3 text-center overflow-hidden">
-            {/* Hairline Brushed-Brass Specular Accent Glow */}
-            <div
-              className="pointer-events-none absolute top-0 left-1/2 -translate-x-1/2 h-[1.5px] w-2/3"
-              style={{
-                background:
-                  'linear-gradient(90deg, transparent, rgba(251,191,36,0.8), rgba(255,255,255,0.7), rgba(56,189,248,0.8), transparent)',
-              }}
-              aria-hidden="true"
-            />
-            <div
-              className="pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2 h-[1.5px] w-1/2"
-              style={{
-                background:
-                  'linear-gradient(90deg, transparent, rgba(251,191,36,0.55), transparent)',
-              }}
-              aria-hidden="true"
-            />
-
-            {scoring && currentStep ? (
-              <div key={currentStep.id} className="animate-score-pulse">
-                <div className="text-[11px] font-hud font-bold uppercase tracking-[0.22em] text-amber-300">
-                  {scoring.result.combo.name}
-                  {(scoring.result.combo.level ?? 1) > 1
-                    ? ` (LV.${scoring.result.combo.level})`
-                    : ''}
-                </div>
-                <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5 sm:gap-4">
-                  <div className="rounded-xl bg-cyan-950/75 border border-cyan-400/50 px-2 sm:px-3.5 py-1 shadow-inner">
-                    <div className="text-[9px] font-hud uppercase text-cyan-300">PTS</div>
-                    <div className="font-display text-lg sm:text-3xl text-cyan-200">
-                      {currentStep.runningPts}
-                    </div>
-                  </div>
-                  <div className="font-display text-base sm:text-2xl text-amber-200/70">×</div>
-                  <div className="rounded-xl bg-amber-950/75 border border-amber-400/50 px-2 sm:px-3.5 py-1 shadow-inner">
-                    <div className="text-[9px] font-hud uppercase text-amber-300">MULT</div>
-                    <div className="font-display text-lg sm:text-3xl text-amber-300">
-                      {currentStep.runningMult.toFixed(2)}x
-                    </div>
-                  </div>
-                  <div className="font-display text-base sm:text-2xl text-amber-200/70">=</div>
-                  <div className="rounded-xl bg-emerald-950/75 border border-emerald-400/50 px-2 sm:px-3.5 py-1 shadow-inner">
-                    <div className="text-[9px] font-hud uppercase text-emerald-300">PLAY SCORE</div>
-                    <div className="font-display text-lg sm:text-3xl text-emerald-300">
-                      {Math.round(currentStep.runningPts * currentStep.runningMult).toLocaleString()}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Live Play-by-Play Ticker */}
-                <div className="mt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-amber-200/20 bg-black/65 px-3 py-0.5 text-xs">
-                  <span className="font-display text-amber-300">{currentStep.label}</span>
-                  <span className="text-slate-300">{currentStep.detail}</span>
-                  {currentStep.deltaPts !== undefined && (
-                    <span
-                      className={`font-hud font-bold ${
-                        currentStep.deltaPts < 0 ? 'text-rose-400' : 'text-cyan-300'
-                      }`}
-                    >
-                      {currentStep.deltaPts >= 0 ? `+${currentStep.deltaPts}` : currentStep.deltaPts} PTS
-                    </span>
-                  )}
-                  {currentStep.deltaMult !== undefined && (
-                    <span
-                      className={`font-hud font-bold ${
-                        currentStep.deltaMult < 0 ? 'text-rose-400' : 'text-amber-300'
-                      }`}
-                    >
-                      {currentStep.deltaMult >= 0 ? `+${currentStep.deltaMult}x` : `${currentStep.deltaMult}x`}
-                    </span>
-                  )}
-                  {currentStep.multFactor !== undefined && (
-                    <span
-                      className={`font-hud font-bold ${
-                        currentStep.multFactor < 1 ? 'text-rose-400' : 'text-fuchsia-300'
-                      }`}
-                    >
-                      ×{currentStep.multFactor} MULT!
-                    </span>
-                  )}
-                  {currentStep.deltaCash !== undefined && (
-                    <span className="font-hud font-bold text-emerald-300">
-                      +${currentStep.deltaCash}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ) : previewCombo ? (
-              <div>
-                <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-                  <span className="font-display text-lg sm:text-2xl tracking-wide bg-gradient-to-b from-[#fff3c4] via-amber-300 to-amber-500 bg-clip-text text-transparent drop-shadow-[0_2px_10px_rgba(251,191,36,0.35)]">
-                    {previewCombo.name}
-                  </span>
-                  <span className="inline-flex items-baseline gap-1.5 font-display text-lg sm:text-2xl">
-                    <span className="text-white">{previewCombo.basePts}</span>
-                    <span className="text-slate-400 text-base sm:text-lg">×</span>
-                    <span className="text-cyan-300 drop-shadow-[0_0_10px_rgba(56,189,248,0.5)]">
-                      {previewCombo.baseMult.toFixed(2)}x
-                    </span>
-                  </span>
-                </div>
-
-                <div className="mt-1 flex flex-wrap items-center justify-center gap-1.5">
-                  {(previewCombo.level ?? 1) > 1 && (
-                    <span className="px-2 py-0.5 rounded-full bg-fuchsia-500/25 border border-fuchsia-400/60 text-[10px] font-hud font-bold text-fuchsia-200">
-                      LV.{previewCombo.level}
-                    </span>
-                  )}
-                  {synergyPreview.willBeOnFire && (
-                    <span className="px-2 py-0.5 rounded-full bg-orange-500/25 border border-orange-400/70 text-[10px] font-hud font-bold text-orange-200">
-                      🔥 ON FIRE ×1.25!
-                    </span>
-                  )}
-                  {synergyPreview.bossCountered && (
-                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/25 border border-emerald-400/70 text-[10px] font-hud font-bold text-emerald-200">
-                      🛡️ BOSS COUNTERED!
-                    </span>
-                  )}
-                  <span className="text-[11px] font-hud font-bold text-emerald-300">
-                    ★ {synergyPreview.activeAbilityUids.size} Abilit
-                    {synergyPreview.activeAbilityUids.size === 1 ? 'y' : 'ies'} +{' '}
-                    {synergyPreview.activeSlabIds.size} Slab
-                    {synergyPreview.activeSlabIds.size === 1 ? '' : 's'} Active
-                  </span>
-                </div>
-
-                {synergyPreview.bossWarning && (
-                  <div className="mt-1.5 inline-block px-2.5 py-0.5 rounded-md bg-rose-950/90 border border-rose-500/70 text-[10.5px] font-hud font-bold text-rose-200">
-                    ⚠️ {synergyPreview.bossWarning}
-                  </div>
-                )}
-                <div className="text-[11px] sm:text-xs text-slate-300/90 mt-1">
-                  {previewCombo.tagline}
-                </div>
-              </div>
-            ) : (
-              <div className="py-1">
-                <div className="font-display text-lg sm:text-2xl tracking-wider bg-gradient-to-b from-[#fff5d6] via-amber-200 to-amber-400 bg-clip-text text-transparent drop-shadow-[0_2px_12px_rgba(251,191,36,0.3)]">
-                  CHROME COURT
-                </div>
-                <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-                  Pick <strong className="text-white">1 to 5 NBA Cards</strong> from the dock below! Mix up different combos between possessions to ignite{' '}
-                  <span className="text-orange-300 font-semibold">🔥 ON FIRE (×1.25 MULT)</span>!
-                </p>
-                {lastPlaySlam !== null && (
-                  <div className="mt-1 text-xs font-hud font-bold text-emerald-300">
-                    Last Play{lastComboId && COMBO_BY_ID[lastComboId] ? ` (${COMBO_BY_ID[lastComboId].name})` : ''}: +{lastPlaySlam.toLocaleString()} PTS!
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Active Scoring Lineup Cards on the Hardwood */}
-          {scoring && scoring.played.length > 0 && (
-            <div className="relative z-10 mt-9 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-9">
-              {scoring.played.map((card) => (
-                <div key={card.uid} className="animate-card-pop">
-                  <ChromeCard
-                    card={card}
-                    compact
-                    highlighting={currentStep?.sourceUid === card.uid}
-                    badgeText={
-                      currentStep?.sourceUid === card.uid
-                        ? currentStep.sourceType === 'rival'
-                          ? 'LOCKED!'
-                          : currentStep.sourceType === 'refractor'
-                            ? 'FOIL!'
-                            : currentStep.sourceType === 'ability'
-                              ? 'ABILITY!'
-                              : 'SCORING!'
-                        : undefined
-                    }
-                  />
-                </div>
-              ))}
             </div>
           )}
         </div>
 
-        {/* === CONCEPT 1 COURTSIDE BOTTOM DECK UI: BEVELED BUTTONS + BRUSHED-GUNMETAL CARD DOCK === */}
-        <div className="gunmetal-dock relative rounded-2xl px-2.5 sm:px-4 pt-3 pb-2.5 flex flex-col gap-2">
-          {/* Centered Tactile Controls Strip */}
-          <div className="relative z-30 flex flex-wrap items-center justify-center lg:justify-between gap-2.5">
-            {/* Left Smoked-Glass Pill Counters */}
-            <div className="flex items-center gap-2">
-              <div className="vault-pill flex items-center gap-2 rounded-full px-3.5 py-1.5">
-                <span className="text-[9.5px] font-hud font-bold uppercase tracking-wider text-slate-300">
-                  Possessions
-                </span>
-                <span className="font-display text-base sm:text-lg text-amber-300 leading-none">
-                  {possessionsLeft}
-                </span>
+        {/* === CONCEPT 1 COURTSIDE FLOATING CONTROLS & SCULPTED BRUSHED-GUNMETAL CARD DOCK === */}
+        <div className="flex flex-col gap-1.5 sm:gap-2.5">
+          {/* Floating Equal-Height Controls Directly Over the Lacquered Hardwood (Hidden during live scoring to prevent inert clutter & keep 1024/1280/1440 cleanly inside 100dvh) */}
+          {!isScoring && (
+            <div className="relative z-30 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+              {/* Desktop Left / Mobile Secondary: Stacked Variation B Smoked-Glass Counter Pills */}
+              <div className="order-2 sm:order-1 flex items-center gap-1.5 sm:gap-2">
+                <div className="vault-pill h-9 sm:h-12 flex flex-col items-center justify-center rounded-full px-3 sm:px-4">
+                  <span className="text-[7.5px] sm:text-[8.5px] font-hud font-bold uppercase tracking-wider text-slate-300 leading-none">
+                    Possessions
+                  </span>
+                  <span className="font-display text-sm sm:text-base text-amber-300 leading-tight tabular-nums">
+                    {possessionsLeft}
+                  </span>
+                </div>
+                <div className="vault-pill h-9 sm:h-12 flex flex-col items-center justify-center rounded-full px-3 sm:px-4">
+                  <span className="text-[7.5px] sm:text-[8.5px] font-hud font-bold uppercase tracking-wider text-slate-300 leading-none">
+                    Subs
+                  </span>
+                  <span className="font-display text-sm sm:text-base text-cyan-300 leading-tight tabular-nums">
+                    {subsLeft}
+                  </span>
+                </div>
               </div>
-              <div className="vault-pill flex items-center gap-2 rounded-full px-3.5 py-1.5">
-                <span className="text-[9.5px] font-hud font-bold uppercase tracking-wider text-slate-300">
-                  Subs
-                </span>
-                <span className="font-display text-base sm:text-lg text-cyan-300 leading-none">
-                  {subsLeft}
-                </span>
-              </div>
-            </div>
 
-            {/* Center Physical Beveled Brushed-Gold RUN PLAY! & Anodized Cyan SUB OUT */}
-            <div className="flex flex-wrap items-center justify-center gap-2.5">
-              <button
-                type="button"
-                disabled={isScoring || selectedCards.length === 0 || possessionsLeft <= 0}
-                onClick={handleRunPlay}
-                className={`flex items-center gap-2 rounded-xl px-6 sm:px-7 py-2.5 font-display text-sm sm:text-base tracking-wide transition-all ${
-                  !isScoring && selectedCards.length > 0 && possessionsLeft > 0
-                    ? 'btn-bevel-gold cursor-pointer'
-                    : 'btn-bevel-disabled cursor-not-allowed'
-                }`}
-              >
-                <Play className="w-4 h-4 fill-current" />
-                RUN PLAY! ({selectedCards.length}/5)
-              </button>
-
-              <button
-                type="button"
-                disabled={isScoring || selectedCards.length === 0 || subsLeft <= 0}
-                onClick={handleSubstitute}
-                className={`flex items-center gap-1.5 rounded-xl px-5 py-2.5 font-display text-xs sm:text-sm tracking-wide uppercase transition-all ${
-                  !isScoring && selectedCards.length > 0 && subsLeft > 0
-                    ? 'btn-bevel-cyan cursor-pointer'
-                    : 'btn-bevel-disabled cursor-not-allowed'
-                }`}
-              >
-                <RefreshCw className="w-4 h-4" />
-                SUB OUT ({selectedCards.length})
-              </button>
-            </div>
-
-            {/* Right Smoked-Glass Sort & Clear Pills */}
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() =>
-                  setSortMode((m) => (m === 'position' ? 'rarity' : 'position'))
-                }
-                className="vault-pill flex items-center gap-1.5 rounded-full hover:brightness-125 px-3.5 py-2 text-[10.5px] font-hud font-bold uppercase tracking-wider text-slate-200 cursor-pointer transition-all"
-              >
-                <ArrowUpDown className="w-3.5 h-3.5 text-amber-300" />
-                Sort: {sortMode === 'position' ? 'POS' : 'CHROME'}
-              </button>
-              {selectedUids.length > 0 && !isScoring && (
+              {/* Center Hero Physical Machined Double-Bevel Gold RUN PLAY! & Sapphire-Cyan SUB OUT (Equal Height) */}
+              <div className="order-1 sm:order-2 flex items-center justify-center gap-2 sm:gap-3 w-full sm:w-auto">
                 <button
                   type="button"
-                  onClick={() => {
-                    sfx.playCardSelect(false);
-                    setSelectedUids([]);
-                  }}
-                  className="vault-pill rounded-full hover:brightness-125 px-3 py-2 text-[10.5px] font-hud font-bold uppercase tracking-wider text-slate-300 hover:text-white cursor-pointer transition-all"
+                  disabled={selectedCards.length === 0 || possessionsLeft <= 0}
+                  onClick={handleRunPlay}
+                  className={`h-11 sm:h-12 flex-1 sm:flex-none flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-4 sm:px-8 font-display text-sm sm:text-base tracking-wide whitespace-nowrap transition-all ${
+                    selectedCards.length > 0 && possessionsLeft > 0
+                      ? 'btn-bevel-gold cursor-pointer'
+                      : 'btn-bevel-disabled cursor-not-allowed'
+                  }`}
                 >
-                  Clear
+                  <Play className="w-4 h-4 fill-current shrink-0" />
+                  <span>RUN PLAY! ({selectedCards.length}/5)</span>
                 </button>
-              )}
+
+                <button
+                  type="button"
+                  disabled={selectedCards.length === 0 || subsLeft <= 0}
+                  onClick={handleSubstitute}
+                  className={`h-11 sm:h-12 flex-1 sm:flex-none flex items-center justify-center gap-1.5 rounded-xl px-4 sm:px-7 font-display text-sm sm:text-base tracking-wide uppercase whitespace-nowrap transition-all ${
+                    selectedCards.length > 0 && subsLeft > 0
+                      ? 'btn-bevel-cyan cursor-pointer'
+                      : 'btn-bevel-disabled cursor-not-allowed'
+                  }`}
+                >
+                  <RefreshCw className="w-4 h-4 shrink-0" />
+                  <span>SUB OUT ({selectedCards.length})</span>
+                </button>
+              </div>
+
+              {/* Desktop Right / Mobile Secondary: Smoked-Glass Sort & Clear Pills */}
+              <div className="order-3 flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSortMode((m) => (m === 'position' ? 'rarity' : 'position'))
+                  }
+                  className="vault-pill h-9 sm:h-12 flex items-center gap-1.5 rounded-full hover:brightness-125 px-3 sm:px-4 text-[10px] sm:text-[11px] font-hud font-bold uppercase tracking-wider text-slate-100 cursor-pointer transition-all"
+                >
+                  <ArrowUpDown className="w-3.5 h-3.5 text-amber-300" />
+                  Sort: {sortMode === 'position' ? 'POS' : 'CHROME'}
+                </button>
+                {selectedUids.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      sfx.playCardSelect(false);
+                      setSelectedUids([]);
+                    }}
+                    className="vault-pill h-9 sm:h-12 rounded-full hover:brightness-125 px-3 sm:px-4 text-[10px] sm:text-[11px] font-hud font-bold uppercase tracking-wider text-slate-200 hover:text-white cursor-pointer transition-all"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
+          )}
 
-          {/* Mobile swipe hint */}
-          <div className="sm:hidden flex items-center justify-between px-1 text-[10px] font-hud uppercase tracking-wider text-slate-400">
-            <span>Tap cards to build lineup ({selectedCards.length}/5)</span>
-            <span className="text-amber-300">Swipe dock →</span>
-          </div>
+          {/* Sculpted Brushed-Gunmetal Card Dock — Collapses cleanly into a sleek live status rail during scoring playback */}
+          {isScoring ? (
+            <div className="gunmetal-rail-dock relative rounded-t-[20px] rounded-b-xl px-3.5 sm:px-6 h-11 sm:h-12 flex items-center justify-between gap-2 sm:gap-3 overflow-hidden">
+              <div
+                className="pointer-events-none absolute inset-x-10 top-1.5 h-[2px] rounded-full opacity-65"
+                style={{
+                  background:
+                    'linear-gradient(90deg, transparent 0%, rgba(255,236,192,0.55) 28%, rgba(125,211,252,0.48) 72%, transparent 100%)',
+                }}
+                aria-hidden="true"
+              />
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.95)] animate-pulse shrink-0"
+                  aria-hidden="true"
+                />
+                <span className="font-hud text-[9.5px] sm:text-xs font-bold uppercase tracking-[0.16em] sm:tracking-[0.2em] text-amber-200 truncate">
+                  LIVE PLAY • {scoring?.played.length ?? 0} ON COURT
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <span className="vault-pill rounded-full px-2.5 sm:px-3 py-0.5 sm:py-1 font-hud text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider text-slate-200 tabular-nums">
+                  POSS <strong className="text-amber-300 font-display">{possessionsLeft}</strong>
+                </span>
+                <span className="vault-pill rounded-full px-2.5 sm:px-3 py-0.5 sm:py-1 font-hud text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider text-slate-200 tabular-nums">
+                  SUBS <strong className="text-cyan-300 font-display">{subsLeft}</strong>
+                </span>
+                <span className="hidden sm:inline-flex vault-pill rounded-full px-3 py-1 font-hud text-[10.5px] font-bold uppercase tracking-wider text-slate-200 tabular-nums">
+                  {sortedHand.length} ON BENCH
+                </span>
+              </div>
+              <div
+                className="gunmetal-front-lip pointer-events-none absolute inset-x-1 sm:inset-x-3 bottom-0 z-20 h-2 rounded-b-xl rounded-t-xs"
+                aria-hidden="true"
+              />
+            </div>
+          ) : (
+            <div className="relative">
+              {/* Wide Chamfered Gunmetal Dock Chassis behind lower card bases */}
+              <div
+                className="gunmetal-rail-dock pointer-events-none absolute inset-x-0 sm:inset-x-1 bottom-0 h-[76px] sm:h-[90px] rounded-t-[26px] rounded-b-xl overflow-hidden"
+                aria-hidden="true"
+              >
+                <div
+                  className="absolute inset-x-10 top-2.5 h-[2px] rounded-full opacity-60"
+                  style={{
+                    background:
+                      'linear-gradient(90deg, transparent 0%, rgba(255,236,192,0.55) 28%, rgba(125,211,252,0.48) 72%, transparent 100%)',
+                  }}
+                />
+              </div>
 
-          {/* Brushed-Gunmetal Card Dock Cradling the Hand */}
-          <div className="relative">
-            {/* Recessed Dark Metallic Gunmetal Dock Base Rail */}
-            <div
-              className="gunmetal-dock-rail pointer-events-none absolute inset-x-0 bottom-0 h-16 rounded-xl"
-              aria-hidden="true"
-            />
-            <div
-              className={`relative z-10 pt-11 pb-5 sm:pt-8 sm:pb-2.5 flex flex-nowrap overflow-x-auto no-scrollbar snap-x snap-mandatory sm:flex-wrap sm:overflow-visible ${
-                sortedHand.length <= HAND_SIZE ? 'xl:flex-nowrap' : ''
-              } items-end justify-start sm:justify-center gap-x-2.5 gap-y-9 min-h-[262px] sm:min-h-[274px] px-1.5 sm:px-2`}
-            >
-              {sortedHand.map((card) => (
-                <div key={card.uid} className="shrink-0 snap-center">
-                  <ChromeCard
-                    card={card}
-                    selected={selectedUids.includes(card.uid)}
-                    abilityActive={synergyPreview.activeAbilityUids.has(card.uid)}
-                    disabled={isScoring}
-                    onClick={() => toggleSelectCard(card.uid)}
-                  />
+              {/* Single-Row Card Track (fits 7 cards cleanly at 1024/1280/1440; left-aligned snap-start on iPhone; pt-12 clears lifted emerald halo) */}
+              <div className="relative z-10 overflow-x-auto no-scrollbar snap-x snap-proximity scroll-pl-3">
+                <div className="mx-auto w-fit flex flex-nowrap items-end gap-x-2 lg:gap-x-1.5 xl:gap-x-2.5 pt-12 pb-4 px-3 sm:px-4 lg:px-2 xl:px-6">
+                  {sortedHand.map((card) => (
+                    <div key={card.uid} className="shrink-0 snap-start">
+                      <ChromeCard
+                        card={card}
+                        selected={selectedUids.includes(card.uid)}
+                        abilityActive={synergyPreview.activeAbilityUids.has(card.uid)}
+                        disabled={isScoring}
+                        onClick={() => toggleSelectCard(card.uid)}
+                      />
+                    </div>
+                  ))}
                 </div>
-              ))}
+              </div>
+
+              {/* Low-Profile Foreground Anodized Cradle Lip hugging the bottom edge without blocking ability text */}
+              <div
+                className="gunmetal-front-lip pointer-events-none absolute inset-x-1 sm:inset-x-3 bottom-0 z-20 h-2.5 rounded-b-xl rounded-t-xs"
+                aria-hidden="true"
+              />
             </div>
-          </div>
+          )}
         </div>
       </div>
 

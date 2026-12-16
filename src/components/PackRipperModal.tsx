@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { Sparkles, Check } from 'lucide-react';
 import { PACK_CONFIGS } from '../data/packs';
@@ -28,6 +28,12 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
   const [failedBoxUrl, setFailedBoxUrl] = useState<string | null>(null);
   const bestBannerTierRef = useRef(-1);
   const submittedRef = useRef(false);
+
+  useEffect(() => {
+    return () => {
+      confetti.reset();
+    };
+  }, []);
 
   const allRevealed = revealedUids.length === cards.length;
 
@@ -69,7 +75,7 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
       particleCount: 55,
       spread: 75,
       origin: { y: 0.55 },
-      colors: ['#38bdf8', '#fbbf24', '#e879f9', '#ffffff'],
+      colors: ['#38bdf8', '#fbbf24', '#fde68a', '#ffffff'],
     });
   };
 
@@ -120,6 +126,7 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
   const handleFinish = () => {
     if (submittedRef.current || pickedUids.length !== pack.pickCount) return;
     submittedRef.current = true;
+    confetti.reset();
     const chosen = cards.filter((c) => pickedUids.includes(c.uid));
     sfx.playCashRegister();
     onConfirmDraft(chosen);
@@ -128,9 +135,17 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
   const isReadyToConfirm = pickedUids.length === pack.pickCount;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto">
-      <div className="vault-glass relative my-auto w-full max-w-5xl rounded-2xl border-amber-300/40 p-5 sm:p-8 shadow-[0_0_90px_rgba(251,191,36,0.2)] overflow-hidden">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_20%,rgba(251,191,36,0.14),transparent_60%),radial-gradient(ellipse_at_50%_100%,rgba(56,189,248,0.16),transparent_60%)]" />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={`${pack.name} Pack Break`}
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto"
+    >
+      <div className="vault-glass relative my-auto w-full max-w-5xl rounded-2xl border-amber-300/40 p-3.5 sm:p-8 shadow-[0_0_90px_rgba(251,191,36,0.22)]">
+        <div
+          className="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden bg-[radial-gradient(ellipse_at_50%_18%,rgba(251,191,36,0.16),transparent_60%),radial-gradient(ellipse_at_50%_100%,rgba(56,189,248,0.14),transparent_60%)]"
+          aria-hidden="true"
+        />
 
         <div className="relative z-10 flex flex-col items-center">
           <div className="flex items-center gap-2 text-amber-300 font-hud text-xs uppercase tracking-[0.25em] mb-1">
@@ -138,7 +153,7 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
             TOPPS CHROME HOBBY BREAK
             <Sparkles className="w-4 h-4" />
           </div>
-          <h2 className="font-display text-2xl sm:text-4xl text-center bg-gradient-to-r from-cyan-200 via-white to-amber-300 bg-clip-text text-transparent">
+          <h2 className="font-display text-2xl sm:text-4xl text-center bg-gradient-to-b from-[#fff7dc] via-[#f5cf7a] to-[#c98b2c] bg-clip-text text-transparent">
             {pack.name.toUpperCase()}
           </h2>
           <p className="text-slate-300 text-xs sm:text-sm mt-1 text-center">
@@ -150,7 +165,7 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
           </p>
 
           {bigPullBanner && (
-            <div className="mt-3 px-4 py-1.5 rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-amber-300 text-slate-950 font-display text-xs sm:text-sm tracking-wide shadow-[0_0_25px_rgba(251,191,36,0.8)] animate-bounce text-center">
+            <div className="mt-3 px-4 py-1.5 rounded-full bg-gradient-to-b from-[#fff3c4] via-amber-400 to-amber-500 text-slate-950 font-display text-xs sm:text-sm tracking-wide shadow-[0_0_28px_rgba(251,191,36,0.85)] animate-card-pop text-center">
               🔥 {bigPullBanner} 🔥
             </div>
           )}
@@ -160,21 +175,19 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
               <button
                 type="button"
                 onClick={handleRipPack}
-                className="animate-pack-shake group relative w-56 sm:w-64 h-80 sm:h-96 rounded-2xl p-[4px] bg-gradient-to-br from-white via-amber-300 to-cyan-400 shadow-[0_20px_60px_rgba(56,189,248,0.35)] cursor-pointer transition-transform hover:scale-105"
+                className="animate-pack-shake group relative w-56 sm:w-64 h-80 sm:h-96 rounded-2xl p-[4px] bg-gradient-to-br from-[#fff3c4] via-amber-400 to-amber-700 shadow-[0_24px_60px_rgba(0,0,0,0.85),0_0_36px_rgba(251,191,36,0.28)] cursor-pointer transition-transform hover:scale-105"
               >
-                <div className="h-full w-full rounded-[13px] bg-gradient-to-b from-slate-900 via-[#0d1730] to-slate-950 overflow-hidden flex flex-col justify-between relative border border-white/30">
-                  <div
-                    className={`h-7 w-full bg-gradient-to-r ${pack.foilGradient} flex items-center justify-center border-b-2 border-dashed border-slate-950/70`}
-                  >
-                    <span className="text-[10px] font-hud font-extrabold tracking-[0.3em] text-slate-950 uppercase">
+                <div className="h-full w-full rounded-[13px] bg-gradient-to-b from-[#1a1715] via-[#0e0c0b] to-[#080706] overflow-hidden flex flex-col justify-between relative border border-amber-200/30">
+                  <div className="h-7 shrink-0 w-full bg-gradient-to-r from-amber-500 via-[#fff0be] to-amber-500 flex items-center justify-center border-b-2 border-dashed border-black/70">
+                    <span className="text-[10px] font-hud font-extrabold tracking-[0.28em] text-slate-950 uppercase">
                       ✂ TEAR HERE TO RIP ✂
                     </span>
                   </div>
 
-                  <div className="relative flex-1 flex flex-col items-center justify-center p-4 text-center">
-                    <div className="absolute inset-0 foil-refractor opacity-45" />
-                    <div className="relative z-10 flex flex-col items-center">
-                      <div className="inline-block px-2.5 py-0.5 rounded bg-white/10 border border-white/25 text-[10px] font-hud font-bold tracking-[0.2em] text-cyan-200 mb-2">
+                  <div className="relative flex-1 min-h-0 flex flex-col items-center justify-center p-3 text-center">
+                    <div className="absolute inset-0 foil-refractor opacity-35" />
+                    <div className="relative z-10 flex flex-col items-center max-w-full">
+                      <div className="inline-block px-2.5 py-0.5 rounded-full bg-black/60 border border-amber-300/40 text-[10px] font-hud font-bold tracking-[0.2em] text-amber-200 mb-2">
                         2025-26 TOPPS CHROME
                       </div>
                       {pack.boxImageUrl && failedBoxUrl !== pack.boxImageUrl ? (
@@ -182,24 +195,21 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
                           src={pack.boxImageUrl}
                           alt={pack.name}
                           decoding="async"
-                          referrerPolicy="no-referrer"
                           onError={() => setFailedBoxUrl(pack.boxImageUrl ?? null)}
-                          className="h-44 sm:h-52 w-auto object-contain rounded-lg drop-shadow-[0_10px_25px_rgba(251,191,36,0.45)] my-1"
+                          className="h-32 sm:h-44 max-w-full w-auto object-contain drop-shadow-[0_14px_28px_rgba(0,0,0,0.88)] my-1"
                         />
                       ) : (
-                        <div className="my-4 text-5xl">🏀</div>
+                        <div className="my-3 text-5xl">🏀</div>
                       )}
-                      <div className="font-hud text-sm font-bold text-amber-300 tracking-wider uppercase mt-2">
+                      <div className="font-hud text-sm font-bold text-amber-200 tracking-wider uppercase mt-2">
                         {pack.name}
                       </div>
                       <div className="text-xs text-slate-300 mt-0.5">{pack.subtitle}</div>
                     </div>
                   </div>
 
-                  <div
-                    className={`h-6 w-full bg-gradient-to-r ${pack.foilGradient} flex items-center justify-center`}
-                  >
-                    <span className="text-[9px] font-hud font-bold tracking-[0.25em] text-slate-950">
+                  <div className="h-6 shrink-0 w-full bg-gradient-to-r from-amber-600 via-[#fae39e] to-amber-600 flex items-center justify-center">
+                    <span className="text-[9px] font-hud font-extrabold tracking-[0.25em] text-slate-950">
                       CHASE 1/1 SUPERFRACTORS
                     </span>
                   </div>
@@ -216,7 +226,7 @@ export const PackRipperModal: React.FC<PackRipperModalProps> = ({
             </div>
           ) : (
             <div className="w-full mt-10">
-              <div className="flex flex-wrap items-center justify-center gap-x-4 sm:gap-x-5 gap-y-10">
+              <div className="flex flex-wrap items-center justify-center gap-x-3 sm:gap-x-5 gap-y-10">
                 {cards.map((card) => {
                   const isRevealed = revealedUids.includes(card.uid);
                   const isPicked = pickedUids.includes(card.uid);

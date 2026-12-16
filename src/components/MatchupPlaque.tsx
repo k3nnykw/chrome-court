@@ -1,0 +1,195 @@
+import React, { useState } from 'react';
+import { AlertTriangle, BookOpen, Home, Layers, Sparkles, Volume2, VolumeX } from 'lucide-react';
+import { RivalTeam } from '../types/game';
+
+interface MatchupPlaqueProps {
+  rival: RivalTeam;
+  quarter: number;
+  target: number;
+  progressPct: number;
+  cash: number;
+  drawCount: number;
+  deckCount: number;
+  collectedCount: number;
+  soundOn: boolean;
+  isScoring: boolean;
+  activeBossModifier: RivalTeam['bossModifier'] | null;
+  onOpenDeck: () => void;
+  onOpenPlaybook: () => void;
+  onOpenBinder: () => void;
+  onToggleSound: () => void;
+  onReturnTitle: () => void;
+}
+
+const UTIL_PILL_CLASS =
+  'vault-pill min-h-[28px] rounded-full px-2 lg:px-1.5 xl:px-2.5 py-1 flex items-center justify-center gap-1 hover:brightness-125 disabled:opacity-45 text-[9px] font-hud font-bold tracking-wider text-slate-100 cursor-pointer disabled:cursor-not-allowed transition-all shrink-0';
+
+export const MatchupPlaque: React.FC<MatchupPlaqueProps> = ({
+  rival,
+  quarter,
+  target,
+  progressPct,
+  cash,
+  drawCount,
+  deckCount,
+  collectedCount,
+  soundOn,
+  isScoring,
+  activeBossModifier,
+  onOpenDeck,
+  onOpenPlaybook,
+  onOpenBinder,
+  onToggleSound,
+  onReturnTitle,
+}) => {
+  const [failedLogo, setFailedLogo] = useState<string | null>(null);
+  const clampedPct = Math.max(0, Math.min(100, progressPct));
+
+  return (
+    <div className="flex flex-col gap-1.5 sm:gap-2 w-full">
+      {/* Variation B Floating Translucent Smoked-Glass Matchup Plaque */}
+      <div className="vault-plaque relative rounded-2xl px-3 sm:px-3.5 py-2 sm:py-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            {rival.logoUrl && failedLogo !== rival.logoUrl ? (
+              <img
+                src={rival.logoUrl}
+                alt={rival.name}
+                referrerPolicy="no-referrer"
+                onError={() => setFailedLogo(rival.logoUrl)}
+                className="w-6 h-6 sm:w-7 sm:h-7 object-contain shrink-0 drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]"
+              />
+            ) : (
+              <span className="text-base sm:text-lg leading-none shrink-0">
+                {rival.mascotEmoji}
+              </span>
+            )}
+            <div className="min-w-0">
+              <div className="text-[9px] font-hud font-bold uppercase tracking-[0.18em] text-amber-200/80 truncate">
+                {rival.roundTitle}
+              </div>
+              <h2 className="font-display text-[13px] sm:text-[14.5px] lg:text-[13.5px] xl:text-[15px] text-white leading-tight truncate">
+                vs. {rival.name}
+              </h2>
+            </div>
+          </div>
+
+          <span className="shrink-0 px-2 py-0.5 rounded-md border border-amber-300/60 bg-gradient-to-b from-amber-300/25 via-amber-500/15 to-black/60 text-amber-200 font-display text-[11px] tracking-wide shadow-[inset_0_1px_0_rgba(255,244,210,0.45),0_2px_10px_rgba(0,0,0,0.65)]">
+            Q{quarter}/4
+          </span>
+        </div>
+
+        <div className="mt-2 flex items-center gap-2.5">
+          <div className="relative flex-1 h-2 rounded-full bg-black/75 border border-amber-200/25 shadow-[inset_0_1px_4px_rgba(0,0,0,0.92)]">
+            {clampedPct > 0 && (
+              <div
+                className="h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${clampedPct}%`,
+                  background: 'linear-gradient(90deg, #b87e28 0%, #f3cf7a 62%, #fff5d6 100%)',
+                  boxShadow: '0 0 14px rgba(251, 191, 36, 0.78)',
+                }}
+              />
+            )}
+          </div>
+          <span className="text-[9.5px] font-hud font-bold tracking-[0.14em] uppercase text-amber-200/90 shrink-0 tabular-nums">
+            TARGET {target.toLocaleString()}
+          </span>
+        </div>
+
+        {activeBossModifier && (
+          <div className="mt-2 rounded-lg bg-rose-950/85 border border-rose-400/50 px-2.5 py-1 text-[10px] text-rose-100 leading-snug flex items-start gap-1.5">
+            <AlertTriangle className="w-3.5 h-3.5 text-rose-300 shrink-0 mt-0.5" />
+            <span>
+              <strong className="text-rose-300 font-hud uppercase">
+                Q4 BOSS ({activeBossModifier.name}):
+              </strong>{' '}
+              {activeBossModifier.description.replace(/^Q4\s+Boss:\s*/i, '')}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Single-Row Utility Strip across iPhone 390, iPad 1024, and Desktop 1280+/1440 */}
+      <div className="flex flex-wrap lg:flex-nowrap items-center justify-between gap-1">
+        {/* Combined CASH | DRAW Dual-Metric Pill */}
+        <div className="vault-pill min-h-[28px] rounded-full px-2 lg:px-1.5 xl:px-2.5 py-1 flex items-center gap-1.5 xl:gap-2 shrink-0">
+          <div className="flex items-center gap-0.5 sm:gap-1">
+            <span className="text-[8px] font-hud font-bold uppercase tracking-wider text-amber-200/75">
+              $
+            </span>
+            <span className="font-display text-[12px] xl:text-[12.5px] text-emerald-300 leading-none tabular-nums">
+              {cash}
+            </span>
+          </div>
+          <span className="h-3 w-[1px] bg-amber-200/20" aria-hidden="true" />
+          <div className="flex items-center gap-1">
+            <span className="text-[8px] font-hud font-bold uppercase tracking-wider text-amber-200/75">
+              DRAW
+            </span>
+            <span className="font-display text-[12px] xl:text-[12.5px] text-white leading-none tabular-nums">
+              {drawCount}
+              <span className="text-[9.5px] text-slate-400">/{deckCount}</span>
+            </span>
+          </div>
+        </div>
+
+        {/* Cohesive Champagne/Ice Smoked-Glass Utility Controls */}
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            disabled={isScoring}
+            onClick={onOpenDeck}
+            className={UTIL_PILL_CLASS}
+            title="Inspect My Deck"
+          >
+            <Layers className="w-3 h-3 text-amber-200/90 shrink-0 hidden sm:inline lg:hidden xl:inline" />
+            <span>DECK</span>
+          </button>
+          <button
+            type="button"
+            disabled={isScoring}
+            onClick={onOpenPlaybook}
+            className={UTIL_PILL_CLASS}
+            title="View Combos & Refractors"
+          >
+            <BookOpen className="w-3 h-3 text-amber-200/90 shrink-0 hidden sm:inline lg:hidden xl:inline" />
+            <span>COMBOS</span>
+          </button>
+          <button
+            type="button"
+            disabled={isScoring}
+            onClick={onOpenBinder}
+            className={UTIL_PILL_CLASS}
+            title={`2025-26 Topps Chrome Set Binder (${collectedCount}/300)`}
+          >
+            <Sparkles className="w-3 h-3 text-amber-200/90 shrink-0 hidden sm:inline lg:hidden xl:inline" />
+            <span>SET</span>
+          </button>
+          <button
+            type="button"
+            onClick={onToggleSound}
+            className="vault-pill min-h-[28px] min-w-[28px] rounded-full p-1.5 flex items-center justify-center hover:brightness-125 text-slate-200 cursor-pointer transition-all shrink-0"
+            title="Toggle Sound"
+            aria-label={soundOn ? 'Mute Sound' : 'Enable Sound'}
+          >
+            {soundOn ? (
+              <Volume2 className="w-3.5 h-3.5 text-cyan-200" />
+            ) : (
+              <VolumeX className="w-3.5 h-3.5 text-slate-500" />
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={onReturnTitle}
+            className="vault-pill min-h-[28px] min-w-[28px] rounded-full p-1.5 flex items-center justify-center hover:border-rose-400/50 hover:text-rose-200 text-slate-200 cursor-pointer transition-all shrink-0"
+            title="Return to Title Screen"
+            aria-label="Return to Title Screen"
+          >
+            <Home className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
