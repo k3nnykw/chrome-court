@@ -145,9 +145,11 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
     }
   };
 
+  const isAtRookieLimit = savedRookies.length >= MAX_SAVED_ROOKIES;
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || isAtRookieLimit) return;
     onSaveRookie({
       name: name.trim(),
       nickname: 'The Phenom',
@@ -219,7 +221,7 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Leo, Mason, Jayden..."
-                  className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-cyan-400 focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-base sm:text-sm text-white placeholder-slate-400 focus:border-cyan-400 focus:outline-none"
                   required
                 />
               </div>
@@ -237,7 +239,7 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
                   value={jerseyNumber}
                   onChange={(e) => setJerseyNumber(e.target.value.replace(/[^0-9]/g, ''))}
                   placeholder="1"
-                  className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-sm text-white text-center font-display focus:border-cyan-400 focus:outline-none"
+                  className="w-full rounded-lg border border-white/15 bg-slate-900 px-3 py-2 text-base sm:text-sm text-white placeholder-slate-400 text-center font-display focus:border-cyan-400 focus:outline-none"
                 />
               </div>
             </div>
@@ -377,16 +379,24 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
               )}
             </div>
 
+            {isAtRookieLimit && (
+              <p className="text-xs font-hud text-amber-300 bg-amber-950/60 border border-amber-400/40 rounded-lg px-3 py-2">
+                Max {MAX_SAVED_ROOKIES}/{MAX_SAVED_ROOKIES} Custom Rookies saved — remove one below first so your upgraded Rookies are never overwritten!
+              </p>
+            )}
+
             <button
               type="submit"
-              disabled={!name.trim()}
+              disabled={!name.trim() || isAtRookieLimit}
               className={`w-full py-2.5 rounded-xl font-display text-sm tracking-wide transition-all ${
-                name.trim()
+                name.trim() && !isAtRookieLimit
                   ? 'bg-gradient-to-r from-amber-400 to-cyan-400 hover:brightness-110 text-slate-950 cursor-pointer'
                   : 'bg-slate-800 text-slate-500 cursor-not-allowed'
               }`}
             >
-              MINT ROOKIE CARD & ADD TO STARTING DECK!
+              {isAtRookieLimit
+                ? `ROOKIE SLOTS FULL (${MAX_SAVED_ROOKIES}/${MAX_SAVED_ROOKIES})`
+                : 'MINT ROOKIE CARD & ADD TO STARTING DECK!'}
             </button>
           </form>
 
@@ -420,7 +430,7 @@ export const CustomRookieModal: React.FC<CustomRookieModalProps> = ({
                   <button
                     type="button"
                     onClick={() => onRemoveRookie(idx)}
-                    className="text-rose-400 hover:text-rose-300 cursor-pointer ml-1"
+                    className="p-1.5 -m-1 text-rose-400 hover:text-rose-300 cursor-pointer ml-0.5"
                     title="Remove custom rookie"
                     aria-label={`Remove ${rc.name}`}
                   >

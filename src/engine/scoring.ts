@@ -1,8 +1,10 @@
 import { PACK_CONFIGS } from '../data/packs';
 import { MODERN_PLAYERS, PLAYER_BY_ID, STARTER_ROSTER_IDS } from '../data/players';
 import { REFRACTORS, rollSerialNumber } from '../data/refractors';
+import { resolveBlueprintTarget } from '../data/slabs';
 import {
   CardInstance,
+  CollectionBinder,
   ComboLevels,
   CustomRookieConfig,
   PackType,
@@ -45,8 +47,9 @@ export function buildCustomRookieTemplate(config: CustomRookieConfig, idx = 0): 
     Unicorn: 'unicorn',
   } as const;
 
+  const fallbackId = `custom_rc_${idx}_${config.name.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
   return {
-    id: `custom_rc_${idx}_${config.name.toLowerCase().replace(/[^a-z0-9]/g, '')}`,
+    id: config.id || fallbackId,
     name: config.name.trim() || 'Future Legend',
     nickname: config.nickname.trim() || 'The Phenom',
     teamName: 'Topps Chrome Rookie',
@@ -386,6 +389,9 @@ export interface PossessionContext {
   lastComboId?: string | null; // Used for 🔥 ON FIRE! varied-combo streak & OKC Press!
   currentCash?: number; // Used by Collector Vault slab
   packsRippedRun?: number; // Used by Wax Ripper slab
+  quarterPlayedComboIds?: string[]; // Used by Heat Check slab
+  upgradesBoughtRun?: number; // Used by Gym Rat slab
+  unplayedHandCards?: CardInstance[]; // Used by Bench Mob slab
 }
 
 interface AbilityDelta {
@@ -831,6 +837,9 @@ export function getActiveSynergyPreview(
   }
 
   const res = evaluatePossession(selectedCards, remainingHandCount, slabs, ctx);
+  for (const id of res.triggeredSlabIds) {
+    activeSlabIds.add(id);
+  }
   let bossWarning: string | null = null;
   let bossCountered = false;
 
@@ -897,8 +906,10 @@ export function evaluatePossession(
   let slasherTriggers = 0;
   let rookieTriggers = 0;
   let refractorTriggers = 0;
+  let activeBaseCardsCount = 0;
 
   const hasSlab = (id: string) => slabs.some((sl) => sl.id === id);
+  const blueprintTarget = hasSlab('slab_blueprint') ? resolveBlueprintTarget(slabs) : null;
   const hasEmbiid = playedCards.some((c) => c.templateId === 'embiid');
   const bossBlocked = hasSlab('slab_lockdown') || hasEmbiid;
   const activeBoss = bossBlocked ? null : ctx.activeBossModifier;
@@ -970,7 +981,8 @@ export function evaluatePossession(
 
   // Evaluate each card in lineup (additive PTS/Mult/Cash first)
   let zonePenalizedCount = 0;
-  for (const card of playedCards) {
+  for (let cardIdx = 0; cardIdx < playedCards.length; cardIdx += 1) {
+    const card = playedCards[cardIdx];
     triggeredCardUids.add(card.uid);
     const refInfo = REFRACTORS[card.refractor];
     const t = card.template;
@@ -1005,11 +1017,15 @@ export function evaluatePossession(
       }
     }
 
-    const triggerCount = refInfo.retrigger ? 2 : 1;
-    if (t.playstyle === 'Sharpshooter') sharpshooterTriggers += triggerCount;
-    if (t.playstyle === 'Slasher') slasherTriggers += triggerCount;
-    if (t.isRookie) rookieTriggers += triggerCount;
-    if (card.refractor !== 'base') refractorTriggers += triggerCount;
+    const recordCardTriggerCounters = () => {
+      if (t.playstyle === 'Sharpshooter') sharpshooterTriggers += 1;
+      if (t.playstyle === 'Slasher') slasherTriggers += 1;
+      if (t.isRookie) rookieTriggers += 1;
+      if (card.refractor !== 'base') refractorTriggers += 1;
+    };
+
+    recordCardTriggerCounters();
+    if (card.refractor === 'base') activeBaseCardsCount += 1;
 
     // Card base score (Lakers 2-3 Zone cuts Slasher & Rim Protector PTS by 40% if no Sharpshooter!)
     let effectiveCardPts = rawCardPts;
@@ -1140,21 +1156,79 @@ export function evaluatePossession(
 
     applyAbilityOnce(false);
 
-    // Full Retrigger for Red /5 & 1/1 Superfractor! (Base stats + Ability fire a SECOND time!)
+    // Bounded Per-Card Retriggers (Red /5, 1/1 Superfractor, First Option, Fourth-Quarter Closer & Blueprint!)
+    const retriggerSources: Array<{
+      sourceType: 'refractor' | 'slab';
+      sourceUid: string;
+      label: string;
+      detail: string;
+      accent: 'gold' | 'emerald';
+    }> = [];
+
     if (refInfo.retrigger) {
-      pts += effectiveCardPts;
-      mult = Number((mult + t.baseMult).toFixed(2));
-      steps.push({
-        id: nextUid('step'),
+      retriggerSources.push({
         sourceType: 'refractor',
         sourceUid: card.uid,
         label: `RETRIGGER! (${refInfo.shortName})`,
         detail: `${t.name} fires stats & ability a SECOND TIME!`,
+        accent: 'gold',
+      });
+    }
+    if (cardIdx === 0 && hasSlab('slab_first_option')) {
+      retriggerSources.push({
+        sourceType: 'slab',
+        sourceUid: 'slab_first_option',
+        label: 'PSA 10 First Option',
+        detail: `Lead scorer ${t.name} retriggers stats & ability!`,
+        accent: 'emerald',
+      });
+      if (blueprintTarget?.id === 'slab_first_option') {
+        retriggerSources.push({
+          sourceType: 'slab',
+          sourceUid: 'slab_blueprint',
+          label: 'BGS 10 Playbook Blueprint',
+          detail: `Blueprint copies First Option: ${t.name} retriggers again!`,
+          accent: 'emerald',
+        });
+      }
+    }
+    if (ctx.possessionsRemainingAfterThis === 0 && hasSlab('slab_clutch_dusk')) {
+      retriggerSources.push({
+        sourceType: 'slab',
+        sourceUid: 'slab_clutch_dusk',
+        label: 'BGS 10 Fourth-Quarter Closer',
+        detail: `Clutch retrigger: ${t.name} fires again on the final shot!`,
+        accent: 'emerald',
+      });
+      if (blueprintTarget?.id === 'slab_clutch_dusk') {
+        retriggerSources.push({
+          sourceType: 'slab',
+          sourceUid: 'slab_blueprint',
+          label: 'BGS 10 Playbook Blueprint',
+          detail: `Blueprint copies Closer: ${t.name} fires again!`,
+          accent: 'emerald',
+        });
+      }
+    }
+
+    for (const rt of retriggerSources) {
+      if (rt.sourceType === 'slab') {
+        triggeredSlabIds.add(rt.sourceUid);
+      }
+      recordCardTriggerCounters();
+      pts += effectiveCardPts;
+      mult = Number((mult + t.baseMult).toFixed(2));
+      steps.push({
+        id: nextUid('step'),
+        sourceType: rt.sourceType,
+        sourceUid: rt.sourceUid,
+        label: rt.label,
+        detail: rt.detail,
         deltaPts: effectiveCardPts,
         deltaMult: t.baseMult,
         runningPts: pts,
         runningMult: mult,
-        accent: 'gold',
+        accent: rt.accent,
       });
       applyAbilityOnce(true);
     }
@@ -1254,14 +1328,18 @@ export function evaluatePossession(
 
   const activeSlabEvals: SlabEval[] = [];
 
-  for (const slab of slabs) {
+  const evaluateSingleSlab = (
+    effectId: string,
+    ownerSlab: SlabTemplate,
+    copiedName?: string
+  ) => {
     let sPts = 0;
     let sMult = 0;
     let sFactor = 0;
     let sCash = 0;
     let detail = '';
 
-    switch (slab.id) {
+    switch (effectId) {
       case 'slab_splash':
         if (sharpshooterTriggers > 0) {
           sMult = sharpshooterTriggers * 1.0;
@@ -1377,12 +1455,79 @@ export function evaluatePossession(
         sFactor = 1.15;
         detail = 'Lockdown Shield (+35 PTS & ×1.15 MULT)!';
         break;
+      case 'slab_midas_chrome':
+        if (activeBaseCardsCount > 0) {
+          sPts = activeBaseCardsCount * 20;
+          detail = `Midas Chrome gilds ${activeBaseCardsCount} Base card(s) (+${sPts} PTS → Refractor)!`;
+        }
+        break;
+      case 'slab_heat_check':
+        if (ctx.quarterPlayedComboIds?.includes(combo.id)) {
+          sFactor = 2.25;
+          detail = `Repeat ${combo.name} ignites Heat Check ×2.25 MULT!`;
+        }
+        break;
+      case 'slab_gym_rat': {
+        const upgrades = ctx.upgradesBoughtRun ?? 0;
+        if (upgrades > 0) {
+          sFactor = Math.min(4.0, Number((1 + upgrades * 0.15).toFixed(2)));
+          detail = `${upgrades} upgrade(s) trained this run → Gym Rat ×${sFactor}!`;
+        }
+        break;
+      }
+      case 'slab_bench_mob': {
+        const bench = ctx.unplayedHandCards ?? [];
+        if (bench.length > 0) {
+          let bestBenchPts = 0;
+          let bestBenchName = '';
+          for (const bc of bench) {
+            const p =
+              bc.template.basePts + bc.bonusPermanentPts + REFRACTORS[bc.refractor].bonusPts;
+            if (p > bestBenchPts) {
+              bestBenchPts = p;
+              bestBenchName = bc.template.name;
+            }
+          }
+          if (bestBenchPts > 0) {
+            sPts = bestBenchPts * 2;
+            detail = `${bestBenchName} sparks from the bench (+${sPts} PTS)!`;
+          }
+        }
+        break;
+      }
+      case 'slab_triple_double':
+        if (s.playstyles.size >= 3) {
+          sFactor = s.playstyles.size >= 4 ? 2.0 : 1.5;
+          detail = `${s.playstyles.size} Playstyles unleash Triple-Double ×${sFactor}!`;
+        }
+        break;
     }
 
     if (sPts > 0 || sMult > 0 || sFactor > 0 || sCash > 0) {
-      triggeredSlabIds.add(slab.id);
-      activeSlabEvals.push({ slab, sPts, sMult, sFactor, sCash, detail });
+      triggeredSlabIds.add(ownerSlab.id);
+      activeSlabEvals.push({
+        slab: ownerSlab,
+        sPts,
+        sMult,
+        sFactor,
+        sCash,
+        detail: copiedName ? `Blueprint copies ${copiedName}: ${detail}` : detail,
+      });
     }
+  };
+
+  for (const slab of slabs) {
+    if (slab.id === 'slab_blueprint') {
+      if (
+        blueprintTarget &&
+        blueprintTarget.id !== 'slab_first_option' &&
+        blueprintTarget.id !== 'slab_clutch_dusk'
+      ) {
+        evaluateSingleSlab(blueprintTarget.id, slab, blueprintTarget.name);
+      }
+      continue;
+    }
+    evaluateSingleSlab(slab.id, slab);
   }
 
   activeSlabEvals.sort((a, b) => a.slab.id.localeCompare(b.slab.id));
@@ -1460,17 +1605,140 @@ export function shuffleArray<T>(arr: T[]): T[] {
 
 const STARTER_REFRACTOR_IDS = new Set(['knueppel', 'sarr']);
 
-export function generateStarterDeck(customRookies: CustomRookieConfig[] = []): CardInstance[] {
+export function applyVaultToCard(
+  card: CardInstance,
+  binder?: CollectionBinder
+): CardInstance {
+  if (!binder || card.template.isCustom) return card;
+  const entry = binder[card.templateId];
+  if (!entry) return card;
+  const currentIdx = REFRACTORS[card.refractor].tierIndex;
+  const vaultIdx = REFRACTORS[entry.bestRefractor].tierIndex;
+  const bestTier: RefractorTier =
+    vaultIdx > currentIdx ? entry.bestRefractor : card.refractor;
+  const vaultBonusPts = Math.max(0, Math.floor(entry.bestBonusPts ?? 0));
+  const vaultPrestige = Math.max(0, Math.floor(entry.bestPrestigeLevel ?? 0));
+  const runBonusPts = Math.max(0, Math.floor(card.runBonusPts ?? 0));
+  const nextBonusPts = Math.max(card.bonusPermanentPts, vaultBonusPts + runBonusPts);
+  const nextPrestige = Math.max(card.prestigeLevel ?? 0, vaultPrestige);
+
+  if (
+    bestTier === card.refractor &&
+    nextBonusPts === card.bonusPermanentPts &&
+    nextPrestige === (card.prestigeLevel ?? 0)
+  ) {
+    return card;
+  }
+
+  return {
+    ...card,
+    refractor: bestTier,
+    serialNumber: bestTier === card.refractor ? card.serialNumber : rollSerialNumber(bestTier),
+    bonusPermanentPts: nextBonusPts,
+    prestigeLevel: nextPrestige,
+  };
+}
+
+export function applyRookieVaultToCard(
+  card: CardInstance,
+  savedRookies?: CustomRookieConfig[]
+): CardInstance {
+  if (!card.template.isCustom || !savedRookies?.length) return card;
+  const rc = savedRookies.find((r) => r.id && r.id === card.templateId);
+  if (!rc) return card;
+  const vaultTier: RefractorTier = rc.bestRefractor ?? 'prism';
+  const bestTier: RefractorTier =
+    REFRACTORS[vaultTier].tierIndex > REFRACTORS[card.refractor].tierIndex
+      ? vaultTier
+      : card.refractor;
+  const vaultBonusPts = Math.max(0, Math.floor(rc.bestBonusPts ?? 0));
+  const vaultPrestige = Math.max(0, Math.floor(rc.bestPrestigeLevel ?? 0));
+  const runBonusPts = Math.max(0, Math.floor(card.runBonusPts ?? 0));
+  const nextBonusPts = Math.max(card.bonusPermanentPts, vaultBonusPts + runBonusPts);
+  const nextPrestige = Math.max(card.prestigeLevel ?? 0, vaultPrestige);
+
+  return {
+    ...card,
+    refractor: bestTier,
+    serialNumber: bestTier === card.refractor ? card.serialNumber : rollSerialNumber(bestTier),
+    bonusPermanentPts: nextBonusPts,
+    prestigeLevel: nextPrestige,
+  };
+}
+
+export function generateStarterDeck(
+  customRookies: CustomRookieConfig[] = [],
+  binder?: CollectionBinder,
+  franchiseStarId?: string | null
+): CardInstance[] {
   // Balanced 14-card 2025-26 Topps Chrome starter roster (single source of truth: STARTER_ROSTER_IDS)
-  const cards: CardInstance[] = STARTER_ROSTER_IDS.map((id) => {
-    const tpl = PLAYER_BY_ID[id];
-    const tier: RefractorTier = STARTER_REFRACTOR_IDS.has(id) ? 'refractor' : 'base';
-    return tpl ? createCardInstance(tpl, tier) : null;
-  }).filter((c): c is CardInstance => c !== null);
+  const rosterIds = [...STARTER_ROSTER_IDS];
+
+  if (
+    franchiseStarId &&
+    Object.prototype.hasOwnProperty.call(PLAYER_BY_ID, franchiseStarId) &&
+    binder &&
+    binder[franchiseStarId] &&
+    !rosterIds.includes(franchiseStarId)
+  ) {
+    const starTpl = PLAYER_BY_ID[franchiseStarId];
+    const samePosIndices = rosterIds
+      .map((id, index) => ({ id, index, tpl: PLAYER_BY_ID[id] }))
+      .filter((item) => item.tpl && item.tpl.position === starTpl.position);
+    const candidates =
+      samePosIndices.length > 0
+        ? samePosIndices
+        : rosterIds
+            .map((id, index) => ({ id, index, tpl: PLAYER_BY_ID[id] }))
+            .filter((item) => Boolean(item.tpl));
+
+    candidates.sort((a, b) => {
+      const aDefaultTier: RefractorTier = STARTER_REFRACTOR_IDS.has(a.id) ? 'refractor' : 'base';
+      const bDefaultTier: RefractorTier = STARTER_REFRACTOR_IDS.has(b.id) ? 'refractor' : 'base';
+      const aVault = binder[a.id];
+      const bVault = binder[b.id];
+      const aTier = Math.max(
+        REFRACTORS[aDefaultTier].tierIndex,
+        aVault ? REFRACTORS[aVault.bestRefractor].tierIndex : 0
+      );
+      const bTier = Math.max(
+        REFRACTORS[bDefaultTier].tierIndex,
+        bVault ? REFRACTORS[bVault.bestRefractor].tierIndex : 0
+      );
+      if (aTier !== bTier) return aTier - bTier;
+      const aPrestige = aVault?.bestPrestigeLevel ?? 0;
+      const bPrestige = bVault?.bestPrestigeLevel ?? 0;
+      if (aPrestige !== bPrestige) return aPrestige - bPrestige;
+      const aBonus = aVault?.bestBonusPts ?? 0;
+      const bBonus = bVault?.bestBonusPts ?? 0;
+      if (aBonus !== bBonus) return aBonus - bBonus;
+      return a.tpl.basePts - b.tpl.basePts;
+    });
+
+    if (candidates[0]) {
+      rosterIds[candidates[0].index] = franchiseStarId;
+    }
+  }
+
+  const cards: CardInstance[] = rosterIds
+    .map((id) => {
+      const tpl = PLAYER_BY_ID[id];
+      if (!tpl) return null;
+      const tier: RefractorTier = STARTER_REFRACTOR_IDS.has(id) ? 'refractor' : 'base';
+      return applyVaultToCard(createCardInstance(tpl, tier), binder);
+    })
+    .filter((c): c is CardInstance => c !== null);
 
   customRookies.forEach((rc, idx) => {
     const tpl = buildCustomRookieTemplate(rc, idx);
-    cards.push(createCardInstance(tpl, 'prism'));
+    const baseTier: RefractorTier =
+      rc.bestRefractor && REFRACTORS[rc.bestRefractor].tierIndex > REFRACTORS.prism.tierIndex
+        ? rc.bestRefractor
+        : 'prism';
+    const card = createCardInstance(tpl, baseTier);
+    card.bonusPermanentPts = Math.max(0, Math.floor(rc.bestBonusPts ?? 0));
+    card.prestigeLevel = Math.max(0, Math.floor(rc.bestPrestigeLevel ?? 0));
+    cards.push(card);
   });
 
   return shuffleArray(cards);
@@ -1565,7 +1833,8 @@ function rollRefractorForPack(packType: PackType, slotIndex: number): RefractorT
 
 export function generatePackCards(
   packType: PackType,
-  collectedIds?: Set<string>
+  collectedIds?: Set<string>,
+  binder?: CollectionBinder
 ): CardInstance[] {
   const count = PACK_CONFIGS[packType].cardCount;
   const usedIds = new Set<string>();
@@ -1575,7 +1844,7 @@ export function generatePackCards(
     const tpl = pickWeightedPlayer(packType, usedIds, collectedIds);
     usedIds.add(tpl.id);
     const tier = rollRefractorForPack(packType, i);
-    cards.push(createCardInstance(tpl, tier));
+    cards.push(applyVaultToCard(createCardInstance(tpl, tier), binder));
   }
 
   return cards.sort(

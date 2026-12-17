@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { AlertTriangle, BookOpen, Home, Layers, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import { RivalTeam } from '../types/game';
+import { formatCompactScore } from '../utils/formatScore';
 
 interface MatchupPlaqueProps {
   rival: RivalTeam;
@@ -95,8 +96,11 @@ export const MatchupPlaque: React.FC<MatchupPlaqueProps> = React.memo(({
               </div>
             )}
           </div>
-          <span className="text-[9.5px] font-hud font-bold tracking-[0.14em] uppercase text-amber-200/90 shrink-0 tabular-nums">
-            TARGET {target.toLocaleString()}
+          <span
+            className="text-[9.5px] font-hud font-bold tracking-[0.14em] uppercase text-amber-200/90 shrink-0 tabular-nums"
+            title={`Target ${target.toLocaleString()} PTS`}
+          >
+            TARGET {formatCompactScore(target)}
           </span>
         </div>
 
@@ -189,8 +193,9 @@ export const MatchupPlaque: React.FC<MatchupPlaqueProps> = React.memo(({
           </button>
           <button
             type="button"
+            disabled={isScoring}
             onClick={onReturnTitle}
-            className="vault-pill min-h-[26px] min-w-[26px] sm:min-h-[28px] sm:min-w-[28px] lg:min-h-[24px] lg:min-w-[24px] xl:min-h-[26px] xl:min-w-[26px] 2xl:min-h-[28px] 2xl:min-w-[28px] rounded-full p-1 sm:p-1.5 lg:p-0.5 xl:p-1 2xl:p-1.5 flex items-center justify-center hover:border-rose-400/50 hover:text-rose-200 text-slate-200 cursor-pointer transition-all motion-reduce:transition-none shrink-0"
+            className="vault-pill min-h-[26px] min-w-[26px] sm:min-h-[28px] sm:min-w-[28px] lg:min-h-[24px] lg:min-w-[24px] xl:min-h-[26px] xl:min-w-[26px] 2xl:min-h-[28px] 2xl:min-w-[28px] rounded-full p-1 sm:p-1.5 lg:p-0.5 xl:p-1 2xl:p-1.5 flex items-center justify-center hover:border-rose-400/50 hover:text-rose-200 disabled:opacity-45 disabled:cursor-not-allowed text-slate-200 cursor-pointer transition-all motion-reduce:transition-none shrink-0"
             title="Return to Title Screen"
             aria-label="Return to Title Screen"
           >

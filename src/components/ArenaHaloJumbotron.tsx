@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
+import { formatCompactScore } from '../utils/formatScore';
 
 interface ArenaHaloJumbotronProps {
   score: number;
@@ -50,6 +51,15 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
         ? Math.min(TOTAL_SEGMENTS - 1, Math.max(1, Math.round(ratio * TOTAL_SEGMENTS)))
         : 0;
     const palette = goalMet ? GOAL_MET_SEGMENT_COLORS : NORMAL_SEGMENT_COLORS;
+    const formattedScore =
+      displayScore >= 10_000_000
+        ? formatCompactScore(displayScore)
+        : displayScore.toLocaleString();
+    const formattedTarget = formatCompactScore(safeTarget);
+    const scoreSizeClass =
+      formattedScore.length >= 8
+        ? 'text-[max(14px,7.8cqi)]'
+        : 'text-[max(16px,9.2cqi)]';
 
     const [pulsing, setPulsing] = useState(false);
     const prevScoreRef = useRef(score);
@@ -133,7 +143,7 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
                   </span>
                 ) : (
                   <span className="text-emerald-300/90">
-                    +{lastPlaySlam?.toLocaleString()} LAST PLAY
+                    +{formatCompactScore(lastPlaySlam ?? 0)} LAST PLAY
                   </span>
                 )}
               </div>
@@ -144,7 +154,7 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
               role="status"
               aria-live="polite"
               aria-atomic="true"
-              className={`relative z-10 font-display leading-none tracking-tight tabular-nums text-[max(16px,9.2cqi)] ${
+              className={`relative z-10 font-display leading-none tracking-tight tabular-nums ${scoreSizeClass} ${
                 pulsing ? 'animate-score-pulse' : ''
               } ${goalMet ? 'text-emerald-200' : 'text-[#fff3d1]'}`}
               style={{
@@ -156,7 +166,7 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
               }}
             >
               <span className="sr-only">Quarter score {score.toLocaleString()} points</span>
-              <span aria-hidden="true">{displayScore.toLocaleString()}</span>
+              <span aria-hidden="true">{formattedScore}</span>
             </div>
 
             {/* 24-Segment Smooth Cyan-to-Gold LED Target Progress Bar (unclipped LED bloom + shimmer masked strictly to lit segments) */}
@@ -212,7 +222,9 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
               style={{ textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}
             >
               <span className="opacity-85">TARGET</span>
-              <span className="text-amber-200 tabular-nums">{safeTarget.toLocaleString()} PTS</span>
+              <span className="text-amber-200 tabular-nums" title={`${safeTarget.toLocaleString()} PTS`}>
+                {formattedTarget} PTS
+              </span>
             </div>
           </div>
         </div>

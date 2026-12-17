@@ -593,6 +593,15 @@ export const ChromeCard: React.FC<ChromeCardProps> = React.memo(
                 aria-hidden="true"
               />
             )}
+
+            {(card.prestigeLevel ?? 0) > 0 && (
+              <div
+                aria-label={`Prestige level ${card.prestigeLevel}`}
+                className="pointer-events-none absolute bottom-1 right-1 z-20 rounded-sm bg-black/88 border border-amber-300/80 px-1 py-[1px] text-[7.5px] font-hud font-extrabold leading-none text-amber-200 shadow-[0_0_8px_rgba(251,191,36,0.55)] tabular-nums"
+              >
+                ★ P{card.prestigeLevel}
+              </div>
+            )}
           </div>
 
           {/* Dedicated Clean Nameplate + Structured Stat & Playstyle Strip */}

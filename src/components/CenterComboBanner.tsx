@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { COMBO_BY_ID } from '../engine/scoring';
 import { useAnimatedNumber } from '../hooks/useAnimatedNumber';
 import { PlayCombo, ScoreStep } from '../types/game';
+import { formatCompactScore } from '../utils/formatScore';
 
 interface CenterComboBannerProps {
   scoringCombo: PlayCombo | null;
@@ -53,6 +54,15 @@ export const CenterComboBanner: React.FC<CenterComboBannerProps> = React.memo(
       animPts === rawRunningPts && Math.abs(animMult - rawRunningMult) < 0.005
         ? rawPlayScore
         : Math.round(animPts * animMult);
+    const formattedAnimPts = formatCompactScore(animPts);
+    const formattedAnimMult =
+      animMult >= 1_000
+        ? `${formatCompactScore(Math.round(animMult))}x`
+        : `${animMult.toFixed(2)}x`;
+    const formattedPlayScore =
+      displayPlayScore >= 10_000_000
+        ? formatCompactScore(displayPlayScore)
+        : displayPlayScore.toLocaleString();
 
     const comboKey = previewCombo
       ? `${previewCombo.id}:${previewCombo.basePts}:${previewCombo.baseMult}`
@@ -123,7 +133,7 @@ export const CenterComboBanner: React.FC<CenterComboBannerProps> = React.memo(
                   PTS
                 </div>
                 <div className="font-display text-lg sm:text-2xl xl:text-3xl text-white tabular-nums leading-tight">
-                  {animPts}
+                  {formattedAnimPts}
                 </div>
               </div>
 
@@ -141,7 +151,7 @@ export const CenterComboBanner: React.FC<CenterComboBannerProps> = React.memo(
                   MULT
                 </div>
                 <div className="font-display text-lg sm:text-2xl xl:text-3xl text-cyan-300 tabular-nums leading-tight drop-shadow-[0_0_12px_rgba(56,189,248,0.65)]">
-                  {animMult.toFixed(2)}x
+                  {formattedAnimMult}
                 </div>
               </div>
 
@@ -158,8 +168,11 @@ export const CenterComboBanner: React.FC<CenterComboBannerProps> = React.memo(
                 <div className="text-[8px] xl:text-[9px] font-hud uppercase tracking-wider text-emerald-300">
                   PLAY SCORE
                 </div>
-                <div className="font-display text-lg sm:text-2xl xl:text-3xl text-emerald-300 tabular-nums leading-tight">
-                  {displayPlayScore.toLocaleString()}
+                <div
+                  className="font-display text-lg sm:text-2xl xl:text-3xl text-emerald-300 tabular-nums leading-tight"
+                  title={displayPlayScore.toLocaleString()}
+                >
+                  {formattedPlayScore}
                 </div>
               </div>
             </div>
@@ -215,11 +228,11 @@ export const CenterComboBanner: React.FC<CenterComboBannerProps> = React.memo(
               </span>
               <span className="inline-flex items-baseline gap-1 sm:gap-2 font-display text-[17.5px] sm:text-[34px] lg:text-[38px] leading-none tabular-nums">
                 <span className="text-white drop-shadow-[0_2px_10px_rgba(255,255,255,0.32)]">
-                  {animPts}
+                  {formattedAnimPts}
                 </span>
                 <span className="text-slate-300/80 text-sm sm:text-2xl">×</span>
                 <span className="text-cyan-300 drop-shadow-[0_0_18px_rgba(56,189,248,0.82)]">
-                  {animMult.toFixed(2)}x
+                  {formattedAnimMult}
                 </span>
               </span>
             </div>
@@ -266,8 +279,11 @@ export const CenterComboBanner: React.FC<CenterComboBannerProps> = React.memo(
               <span className="text-amber-300 font-semibold">🔥 ON FIRE (×1.25 MULT)</span>!
             </p>
             {lastPlaySlam !== null && (
-              <div className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs font-hud font-bold text-emerald-300">
-                Last Play{cleanLastComboName ? ` (${cleanLastComboName})` : ''}: +{lastPlaySlam.toLocaleString()} PTS!
+              <div
+                className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs font-hud font-bold text-emerald-300"
+                title={`+${lastPlaySlam.toLocaleString()} PTS`}
+              >
+                Last Play{cleanLastComboName ? ` (${cleanLastComboName})` : ''}: +{formatCompactScore(lastPlaySlam)} PTS!
               </div>
             )}
           </div>

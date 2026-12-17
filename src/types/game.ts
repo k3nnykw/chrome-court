@@ -77,7 +77,9 @@ export interface CardInstance {
   template: PlayerTemplate;
   refractor: RefractorTier;
   serialNumber?: number; // e.g., 23 out of 50
-  bonusPermanentPts: number; // Scaling cards like Cooper Flagg
+  bonusPermanentPts: number; // Scaling cards like Cooper Flagg, Foil Lab & Prestige Training
+  prestigeLevel?: number; // Post-1/1 Superfractor Prestige Training level (0+)
+  runBonusPts?: number; // Run-only passive PTS (e.g. Cooper Flagg per-quarter +15) excluded from Vault
 }
 
 export interface SlabTemplate {
@@ -182,6 +184,7 @@ export type ScreenPhase =
   | 'gameover';
 
 export interface CustomRookieConfig {
+  id?: string;
   name: string;
   nickname: string;
   jerseyNumber: string;
@@ -190,11 +193,16 @@ export interface CustomRookieConfig {
   primaryColor: string;
   secondaryColor: string;
   photoDataUrl?: string;
+  bestRefractor?: RefractorTier;
+  bestBonusPts?: number;
+  bestPrestigeLevel?: number;
 }
 
 export interface BinderEntry {
   count: number;
   bestRefractor: RefractorTier;
+  bestBonusPts?: number;
+  bestPrestigeLevel?: number;
   firstPulledAt: number;
 }
 
@@ -204,8 +212,76 @@ export interface HallOfFame {
   highScoreSinglePlay: number;
   highScoreQuarter: number;
   championshipsWon: number;
+  bestOvertimeRound: number;
+  highestDynastyUnlocked: number;
+  bestDynastyWon: number;
+  franchiseStarId?: string | null;
   gamesPlayed: number;
   packsRipped: number;
   superfractorsPulled: string[];
   savedRookies: CustomRookieConfig[];
+}
+
+export interface QuarterPayout {
+  baseBonus: number;
+  leftoverBonus: number;
+  interestBonus: number;
+  slabBonus: number;
+  dynastyBonus: number;
+  total: number;
+  flaggUpgraded: boolean;
+  unlockedDynastyRank?: number;
+}
+
+export interface SerializedCustomMeta {
+  id: string;
+  name: string;
+  nickname: string;
+  jerseyNumber: string;
+  position: Position;
+  playstyle: Playstyle;
+  primaryColor: string;
+  secondaryColor: string;
+}
+
+export interface SerializedCard {
+  uid: string;
+  templateId: string;
+  refractor: RefractorTier;
+  serialNumber?: number;
+  bonusPermanentPts: number;
+  prestigeLevel?: number;
+  runBonusPts?: number;
+  customMeta?: SerializedCustomMeta;
+}
+
+export interface SavedRunState {
+  version: 1;
+  savedAt: number;
+  phase: 'game' | 'shop' | 'quarter_clear' | 'victory';
+  mode: GameMode;
+  dynastyRank: number;
+  deck: SerializedCard[];
+  slabIds: string[];
+  comboLevels: ComboLevels;
+  comboPlayCounts: Record<string, number>;
+  packsRippedRun: number;
+  upgradesBoughtRun: number;
+  cash: number;
+  roundIdx: number;
+  quarter: number;
+  quarterScore: number;
+  bestPlayThisRun: number;
+  shopSlabIds: string[];
+  shopDrills: string[];
+  quarterPayout: QuarterPayout | null;
+  drawUids: string[];
+  handUids: string[];
+  discardUids: string[];
+  possessionsLeft: number;
+  possessionsUsed: number;
+  subsLeft: number;
+  subsUsed: number;
+  lastComboId: string | null;
+  quarterPlayedComboIds: string[];
 }

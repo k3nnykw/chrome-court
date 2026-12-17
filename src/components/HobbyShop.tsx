@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  ArrowLeft,
   ArrowRight,
   RefreshCw,
   Sparkles,
@@ -10,14 +11,19 @@ import {
 } from 'lucide-react';
 import { PACK_CONFIGS } from '../data/packs';
 import { getNextRefractorTier, REFRACTORS } from '../data/refractors';
+import { resolveBlueprintTarget } from '../data/slabs';
 import {
   CUT_COST,
   DRILL_COST,
   FOIL_LAB_PTS_BONUS,
+  getPrestigeCost,
   MAX_SLABS,
   MIN_DECK_SIZE,
+  PRESTIGE_COST_STEP,
+  PRESTIGE_PTS_BONUS,
   REROLL_COST,
 } from '../data/shopConstants';
+import { formatCompactScore } from '../utils/formatScore';
 import { sfx } from '../utils/sound';
 import {
   COMBO_BY_ID,
@@ -30,7 +36,17 @@ import { ChromeCard } from './ChromeCard';
 import { PsaSlab } from './PsaSlab';
 import { VaultBackdrop } from './VaultBackdrop';
 
-export { CUT_COST, DRILL_COST, FOIL_LAB_PTS_BONUS, MAX_SLABS, MIN_DECK_SIZE, REROLL_COST };
+export {
+  CUT_COST,
+  DRILL_COST,
+  FOIL_LAB_PTS_BONUS,
+  getPrestigeCost,
+  MAX_SLABS,
+  MIN_DECK_SIZE,
+  PRESTIGE_COST_STEP,
+  PRESTIGE_PTS_BONUS,
+  REROLL_COST,
+};
 
 const PACK_TIER_ACCENTS: Record<PackType, { rim: string; glow: string }> = {
   blaster: {
@@ -56,13 +72,15 @@ interface HobbyShopProps {
   comboLevels: ComboLevels;
   nextRival: RivalTeam;
   nextQuarter: number; // 1-4
+  nextOvertimeRound?: number; // 0 for regular rounds, 1+ for Endless Overtime
   paused?: boolean;
   onBuyPack: (packType: PackType) => void;
   onBuySlab: (slab: SlabTemplate) => void;
   onBuyDrill: (comboId: string) => void;
   onSellSlab: (slabId: string) => void;
+  onMoveSlab?: (slabId: string, delta: -1 | 1) => void;
   onRerollSlabs: () => void;
-  onUpgradeCard: (cardUid: string, cost: number) => void;
+  onUpgradeCard: (cardUid: string) => void;
   onCutCard: (cardUid: string, cost: number) => void;
   onContinue: () => void;
 }
@@ -76,11 +94,13 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
   comboLevels,
   nextRival,
   nextQuarter,
+  nextOvertimeRound = 0,
   paused = false,
   onBuyPack,
   onBuySlab,
   onBuyDrill,
   onSellSlab,
+  onMoveSlab,
   onRerollSlabs,
   onUpgradeCard,
   onCutCard,
@@ -99,9 +119,16 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
 
   const upgradeableCards = useMemo(
     () =>
-      [...deck].sort(
-        (a, b) => REFRACTORS[b.refractor].tierIndex - REFRACTORS[a.refractor].tierIndex
-      ),
+      [...deck].sort((a, b) => {
+        const tierDiff = REFRACTORS[b.refractor].tierIndex - REFRACTORS[a.refractor].tierIndex;
+        if (tierDiff !== 0) return tierDiff;
+        const prestigeDiff = (b.prestigeLevel ?? 0) - (a.prestigeLevel ?? 0);
+        if (prestigeDiff !== 0) return prestigeDiff;
+        const ptsDiff =
+          b.template.basePts + b.bonusPermanentPts - (a.template.basePts + a.bonusPermanentPts);
+        if (ptsDiff !== 0) return ptsDiff;
+        return a.uid.localeCompare(b.uid);
+      }),
     [deck]
   );
 
@@ -155,10 +182,11 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
               }}
               className="btn-bevel-gold btn-ready-sheen flex items-center gap-2 rounded-xl px-5 sm:px-6 py-3 font-display text-sm sm:text-base cursor-pointer transition-all"
             >
-              <span>
-                TIP OFF Q{nextQuarter} ({nextTarget.toLocaleString()} PTS)
+              <span title={`${nextTarget.toLocaleString()} PTS`}>
+                TIP OFF {nextOvertimeRound > 0 ? `OT ${nextOvertimeRound} ` : ''}Q{nextQuarter} (
+                {formatCompactScore(nextTarget)} PTS)
               </span>
-              <ArrowRight className="w-5 h-5" />
+              <ArrowRight className="w-5 h-5 shrink-0" />
             </button>
           </div>
         </div>
@@ -178,7 +206,8 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
               <span className="text-base leading-none">{nextRival.mascotEmoji}</span>
             )}
             <span className="font-hud font-bold uppercase tracking-wider text-amber-200">
-              NEXT UP: {nextRival.name} • QUARTER {nextQuarter}
+              NEXT UP: {nextOvertimeRound > 0 ? `OT ${nextOvertimeRound} • ` : ''}
+              {nextRival.name} • QUARTER {nextQuarter}
             </span>
           </div>
 
@@ -230,7 +259,7 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
             }`}
           >
             <Layers className="w-4 h-4" />
-            Refractor Foil Lab (+{FOIL_LAB_PTS_BONUS} PTS)
+            Foil Lab &amp; Prestige
           </button>
           <button
             type="button"
@@ -456,63 +485,141 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
               )}
             </div>
 
-            {/* Your Active Trophy Case (Sellable) */}
-            {slabs.length > 0 && (
-              <div className="xl:col-span-12 brass-pedestal rounded-2xl p-4">
-                <div className="text-xs font-hud font-bold uppercase tracking-wider text-amber-200 mb-3">
-                  YOUR EQUIPPED GRADED SLAB SHELF ({slabs.length}/{MAX_SLABS})
+            {/* Your Active Trophy Case (Sellable + Balatro-style Reordering for Playbook Blueprint!) */}
+            {slabs.length > 0 && (() => {
+              const blueprintTarget = resolveBlueprintTarget(slabs);
+              return (
+                <div className="xl:col-span-12 brass-pedestal rounded-2xl p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                    <div className="text-xs font-hud font-bold uppercase tracking-wider text-amber-200">
+                      YOUR EQUIPPED GRADED SLAB SHELF ({slabs.length}/{MAX_SLABS})
+                    </div>
+                    {slabs.length > 1 && onMoveSlab && (
+                      <div className="text-[10.5px] font-hud text-slate-300/85">
+                        Use ← / → to reorder Slabs (positions Playbook Blueprint!)
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap gap-3">
+                    {slabs.map((slab, idx) => (
+                      <div key={slab.id} className="w-[128px] flex flex-col items-center gap-1.5">
+                        <PsaSlab
+                          slab={slab}
+                          compact
+                          onSell={() => onSellSlab(slab.id)}
+                        />
+                        {slab.id === 'slab_blueprint' && (
+                          <span
+                            title={
+                              blueprintTarget ? `Copies: ${blueprintTarget.name}` : 'No target'
+                            }
+                            className={`max-w-full truncate px-2 py-0.5 rounded-full text-[9.5px] font-hud font-bold uppercase tracking-wide border ${
+                              blueprintTarget
+                                ? 'bg-cyan-950/85 border-cyan-300/55 text-cyan-200'
+                                : 'bg-black/65 border-white/15 text-slate-400'
+                            }`}
+                          >
+                            {blueprintTarget ? `Copies: ${blueprintTarget.name}` : 'No target'}
+                          </span>
+                        )}
+                        {slabs.length > 1 && onMoveSlab && (
+                          <div className="w-full flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              disabled={idx === 0}
+                              aria-label={`Move ${slab.name} left`}
+                              onClick={() => {
+                                sfx.playButtonClick('ui');
+                                onMoveSlab(slab.id, -1);
+                              }}
+                              className="vault-pill flex-1 min-h-[34px] flex items-center justify-center px-2 py-1 rounded text-[10px] font-hud font-bold text-slate-100 hover:brightness-125 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              <ArrowLeft className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              disabled={idx === slabs.length - 1}
+                              aria-label={`Move ${slab.name} right`}
+                              onClick={() => {
+                                sfx.playButtonClick('ui');
+                                onMoveSlab(slab.id, 1);
+                              }}
+                              className="vault-pill flex-1 min-h-[34px] flex items-center justify-center px-2 py-1 rounded text-[10px] font-hud font-bold text-slate-100 hover:brightness-125 disabled:opacity-35 disabled:cursor-not-allowed cursor-pointer"
+                            >
+                              <ArrowRight className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex flex-wrap gap-3">
-                  {slabs.map((slab) => (
-                    <PsaSlab
-                      key={slab.id}
-                      slab={slab}
-                      compact
-                      onSell={() => onSellSlab(slab.id)}
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
         )}
 
-        {/* === REFRACTOR FOIL LAB (UPGRADE CARDS!) === */}
+        {/* === REFRACTOR FOIL LAB & PRESTIGE TRAINING === */}
         {activeStation === 'upgrade' && (
           <div className="mt-5 vault-glass rounded-2xl border-amber-300/35 p-5">
             <div className="mb-4">
-              <h2 className="font-display text-xl text-amber-200">REFRACTOR FOIL LAB</h2>
+              <h2 className="font-display text-xl text-amber-200">
+                REFRACTOR FOIL LAB &amp; PRESTIGE
+              </h2>
               <p className="text-xs sm:text-sm text-slate-300">
-                Click the upgrade button below any player to boost their Topps Chrome foil tier{' '}
-                <strong className="text-cyan-300">AND train +{FOIL_LAB_PTS_BONUS} permanent PTS</strong>{' '}
-                (all the way to <span className="text-amber-300 font-bold">1/1 GOLD SUPERFRACTOR</span>)!
+                Boost any card&apos;s Topps Chrome foil tier{' '}
+                <strong className="text-cyan-300">(+{FOIL_LAB_PTS_BONUS} permanent PTS)</strong> all
+                the way to <span className="text-amber-300 font-bold">1/1 SUPERFRACTOR</span> — then
+                keep leveling forever with{' '}
+                <strong className="text-cyan-200">
+                  ★ Prestige Training (+{PRESTIGE_PTS_BONUS} PTS, +${PRESTIGE_COST_STEP}/lv)
+                </strong>
+                !
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-4">
               {upgradeableCards.map((card) => {
                 const nextTier = getNextRefractorTier(card.refractor);
-                const cost = REFRACTORS[card.refractor].upgradeCost;
-                const canUpgrade = nextTier !== null && cash >= cost;
+                const foilCost = REFRACTORS[card.refractor].upgradeCost;
+                const canFoilUpgrade = nextTier !== null && cash >= foilCost;
+                const prestigeLevel = card.prestigeLevel ?? 0;
+                const prestigeCost = getPrestigeCost(prestigeLevel);
+                const canPrestige = nextTier === null && cash >= prestigeCost;
                 return (
-                  <div key={card.uid} className="flex flex-col items-center gap-2">
+                  <div
+                    key={card.uid}
+                    className="w-[122px] sm:w-[132px] xl:w-[144px] flex flex-col items-center gap-2"
+                  >
                     <ChromeCard card={card} compact lazyImage />
                     {nextTier ? (
                       <button
                         type="button"
-                        disabled={!canUpgrade}
-                        onClick={() => onUpgradeCard(card.uid, cost)}
-                        className={`w-full px-2.5 py-1.5 rounded-lg text-[11px] font-hud font-bold uppercase tracking-wide transition-all ${
-                          canUpgrade
+                        disabled={!canFoilUpgrade}
+                        onClick={() => onUpgradeCard(card.uid)}
+                        className={`w-full px-2 py-1.5 rounded-lg text-[10.5px] font-hud font-bold uppercase tracking-wide transition-all ${
+                          canFoilUpgrade
                             ? 'btn-bevel-gold cursor-pointer'
                             : 'btn-bevel-disabled cursor-not-allowed'
                         }`}
                       >
-                        → {REFRACTORS[nextTier].shortName} (${cost})
+                        → {REFRACTORS[nextTier].shortName} (${foilCost})
                       </button>
                     ) : (
-                      <div className="vault-pill px-2.5 py-1.5 rounded-lg border-amber-300/50 text-[10px] font-hud font-bold text-amber-300">
-                        MAX 1/1 GRAIL!
-                      </div>
+                      <button
+                        type="button"
+                        disabled={!canPrestige}
+                        onClick={() => onUpgradeCard(card.uid)}
+                        className={`w-full px-1.5 py-1.5 rounded-lg text-[10px] leading-tight font-hud font-bold uppercase tracking-wide transition-all flex flex-col items-center justify-center ${
+                          canPrestige
+                            ? 'btn-bevel-cyan cursor-pointer'
+                            : 'btn-bevel-disabled cursor-not-allowed'
+                        }`}
+                      >
+                        <span>★ PRESTIGE P{prestigeLevel + 1}</span>
+                        <span className="text-[9.5px] opacity-90 tabular-nums">
+                          +{PRESTIGE_PTS_BONUS} PTS • ${prestigeCost}
+                        </span>
+                      </button>
                     )}
                   </div>
                 );
@@ -546,7 +653,10 @@ export const HobbyShop: React.FC<HobbyShopProps> = ({
               {cuttableCards.map((card) => {
                 const canCut = cash >= CUT_COST && deck.length > MIN_DECK_SIZE;
                 return (
-                  <div key={card.uid} className="flex flex-col items-center gap-2">
+                  <div
+                    key={card.uid}
+                    className="w-[122px] sm:w-[132px] xl:w-[144px] flex flex-col items-center gap-2"
+                  >
                     <ChromeCard card={card} compact lazyImage />
                     <button
                       type="button"

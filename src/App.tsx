@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRight,
   Play,
   RefreshCw,
   RotateCcw,
@@ -25,8 +26,10 @@ import { getNextRefractorTier, REFRACTORS, rollSerialNumber } from './data/refra
 import {
   DRILL_COST,
   FOIL_LAB_PTS_BONUS,
+  getPrestigeCost,
   MAX_SLABS,
   MIN_DECK_SIZE,
+  PRESTIGE_PTS_BONUS,
   REROLL_COST,
 } from './data/shopConstants';
 import { capturePendingDialogTrigger, useDialogFocus } from './hooks/useDialogFocus';
@@ -51,7 +54,17 @@ const deckAndPlaybookLoader = createRetryableLazy(() =>
 const packRipperLoader = createRetryableLazy(() =>
   import('./components/PackRipperModal').then((m) => ({ default: m.PackRipperModal }))
 );
-import { PLAYOFF_RIVALS, QUICK_GAME_RIVAL } from './data/rivals';
+const vaultBackupLoader = createRetryableLazy(() =>
+  import('./components/VaultBackupModal').then((m) => ({ default: m.VaultBackupModal }))
+);
+import {
+  getDynastyQuarterCashBonus,
+  getDynastyStartingCash,
+  getOvertimeRound,
+  getRivalForRound,
+  MAX_DYNASTY_RANK,
+  PLAYOFF_RIVALS,
+} from './data/rivals';
 import { PSA_SLABS } from './data/slabs';
 import {
   ALL_PLAY_COMBOS,
@@ -71,22 +84,39 @@ import {
   PackType,
   Position,
   PossessionResult,
-  RivalTeam,
+  QuarterPayout,
+  SavedRunState,
   ScoreStep,
   ScreenPhase,
   SlabTemplate,
 } from './types/game';
 import { fireConfetti, resetConfetti } from './utils/confetti';
+import { formatCompactScore } from './utils/formatScore';
 import { sfx } from './utils/sound';
 import {
   addSavedRookie,
+  clearActiveRunStorage,
+  deserializeSavedRun,
+  loadActiveRunRaw,
   loadCollectionBinder,
   loadHallOfFame,
   recordCardsInBinder,
+  recordVaultUpgradeInBinder,
   removeSavedRookie,
+  saveActiveRun,
   saveCollectionBinder,
   saveHallOfFame,
+  serializeCardForRun,
+  validateSavedRunRaw,
 } from './utils/storage';
+import { mergeBinders, mergeHofs, sanitizeBinder, sanitizeHof } from './utils/vaultMerge';
+import {
+  getActiveRunWriteEpoch,
+  mirrorBinderToIdb,
+  mirrorHofToIdb,
+  readIdbVaultWithTimeout,
+  requestPersistentStorage,
+} from './utils/vaultPersistence';
 
 const HAND_SIZE = 7;
 const BASE_POSSESSIONS = 3;
@@ -156,12 +186,23 @@ function formatStepPopText(step: ScoreStep | null): string | undefined {
 export default function App() {
   const [phase, setPhase] = useState<ScreenPhase>('title');
   const [mode, setMode] = useState<GameMode>('playoffs');
+  const [dynastyRank, setDynastyRank] = useState(1);
   const [soundOn, setSoundOn] = useState(true);
   const [hof, setHof] = useState<HallOfFame>(() => loadHallOfFame());
   const [binder, setBinder] = useState<CollectionBinder>(() => loadCollectionBinder());
+  const [savedRun, setSavedRun] = useState<SavedRunState | null>(() => loadActiveRunRaw());
+  const [idbHydrated, setIdbHydrated] = useState(false);
   const [showBinder, setShowBinder] = useState(false);
   const [showRookieMaker, setShowRookieMaker] = useState(false);
+  const [showVaultBackup, setShowVaultBackup] = useState(false);
   const [modalTab, setModalTab] = useState<'deck' | 'playbook' | null>(null);
+
+  const phaseRef = useRef<ScreenPhase>(phase);
+  phaseRef.current = phase;
+  const idbAvailableRef = useRef(false);
+  const lastSavedRunRef = useRef<SavedRunState | null>(savedRun);
+  const didMountHofRef = useRef(false);
+  const didMountBinderRef = useRef(false);
 
   // Core Run State
   const [deck, setDeck] = useState<CardInstance[]>([]);
@@ -169,6 +210,7 @@ export default function App() {
   const [comboLevels, setComboLevels] = useState<ComboLevels>({});
   const [comboPlayCounts, setComboPlayCounts] = useState<Record<string, number>>({});
   const [packsRippedRun, setPacksRippedRun] = useState(0);
+  const [upgradesBoughtRun, setUpgradesBoughtRun] = useState(0);
   const [cash, setCash] = useState(8);
   const [roundIdx, setRoundIdx] = useState(0);
   const [quarter, setQuarter] = useState(1);
@@ -185,6 +227,7 @@ export default function App() {
   const [subsLeft, setSubsLeft] = useState(BASE_SUBS);
   const [subsUsed, setSubsUsed] = useState(0);
   const [lastComboId, setLastComboId] = useState<string | null>(null);
+  const [quarterPlayedComboIds, setQuarterPlayedComboIds] = useState<string[]>([]);
   const [bestPlayThisRun, setBestPlayThisRun] = useState(0);
 
   // Consolidated Scoring Playback State
@@ -219,15 +262,8 @@ export default function App() {
     };
   };
 
-  // Quarter Clear Summary
-  const [quarterPayout, setQuarterPayout] = useState<{
-    baseBonus: number;
-    leftoverBonus: number;
-    interestBonus: number;
-    slabBonus: number;
-    total: number;
-    flaggUpgraded: boolean;
-  } | null>(null);
+  // Quarter Clear / Victory Payout Summary
+  const [quarterPayout, setQuarterPayout] = useState<QuarterPayout | null>(null);
 
   // Shop & Pack State
   const [shopSlabs, setShopSlabs] = useState<SlabTemplate[]>([]);
@@ -251,18 +287,170 @@ export default function App() {
   useDialogFocus(quarterClearDialogRef, phase === 'quarter_clear' && Boolean(quarterPayout));
   useDialogFocus(victoryDialogRef, phase === 'victory');
   useDialogFocus(gameOverDialogRef, phase === 'gameover');
-  const rivalsList: RivalTeam[] = mode === 'quick' ? [QUICK_GAME_RIVAL] : PLAYOFF_RIVALS;
-  const currentRival = rivalsList[Math.min(roundIdx, rivalsList.length - 1)];
+  const currentRival = useMemo(
+    () => getRivalForRound(mode, roundIdx, dynastyRank),
+    [mode, roundIdx, dynastyRank]
+  );
+  const overtimeRound = getOvertimeRound(mode, roundIdx);
   const currentTarget = currentRival.quarterTargets[quarter - 1];
   const activeBossModifier = quarter === 4 ? currentRival.bossModifier : null;
 
+  // Boot-time IndexedDB hydration with 1500ms timeout & epoch guard (never overwrites IDB with empty defaults!)
   useEffect(() => {
+    requestPersistentStorage();
+    let cancelled = false;
+    const bootEpoch = getActiveRunWriteEpoch();
+
+    void (async () => {
+      try {
+        const snap = await readIdbVaultWithTimeout(1500);
+        if (cancelled) return;
+        idbAvailableRef.current = snap.available;
+        if (snap.available) {
+          if (snap.hof) {
+            const cleanIdbHof = sanitizeHof(snap.hof);
+            setHof((prev) => mergeHofs(prev, cleanIdbHof));
+          }
+          if (snap.binder) {
+            const cleanIdbBinder = sanitizeBinder(snap.binder);
+            setBinder((prev) => mergeBinders(prev, cleanIdbBinder));
+          }
+          const validIdbRun = snap.activeRun ? validateSavedRunRaw(snap.activeRun) : null;
+          if (
+            validIdbRun &&
+            phaseRef.current === 'title' &&
+            getActiveRunWriteEpoch() === bootEpoch &&
+            validIdbRun.savedAt > (lastSavedRunRef.current?.savedAt ?? -1)
+          ) {
+            lastSavedRunRef.current = validIdbRun;
+            setSavedRun(validIdbRun);
+            saveActiveRun(validIdbRun, false);
+          } else if (lastSavedRunRef.current !== null) {
+            saveActiveRun(lastSavedRunRef.current, true);
+          }
+        }
+      } finally {
+        if (!cancelled) {
+          setIdbHydrated(true);
+        }
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  // LocalStorage writes (skip mount default write so empty boot state never clobbers anything)
+  useEffect(() => {
+    if (!didMountHofRef.current) {
+      didMountHofRef.current = true;
+      return;
+    }
     saveHallOfFame(hof);
   }, [hof]);
 
   useEffect(() => {
+    if (!didMountBinderRef.current) {
+      didMountBinderRef.current = true;
+      return;
+    }
     saveCollectionBinder(binder);
   }, [binder]);
+
+  // IndexedDB mirror effects (explicitly gated on idbHydrated so existing localStorage-only vaults seed IDB on boot!)
+  useEffect(() => {
+    if (!idbHydrated || !idbAvailableRef.current) return;
+    mirrorHofToIdb(hof);
+  }, [hof, idbHydrated]);
+
+  useEffect(() => {
+    if (!idbHydrated || !idbAvailableRef.current) return;
+    mirrorBinderToIdb(binder);
+  }, [binder, idbHydrated]);
+
+  const clearActiveRun = useCallback(() => {
+    lastSavedRunRef.current = null;
+    setSavedRun(null);
+    clearActiveRunStorage();
+  }, []);
+
+  // Synchronous Active Run Autosave (photo-stripped < 8 KB payload, zero debounce data loss)
+  useEffect(() => {
+    if (isScoring) return;
+    if (
+      phase !== 'game' &&
+      phase !== 'shop' &&
+      phase !== 'quarter_clear' &&
+      !(phase === 'victory' && mode === 'playoffs')
+    ) {
+      return;
+    }
+    if (deck.length === 0) return;
+
+    const snapshot: SavedRunState = {
+      version: 1,
+      savedAt: Date.now(),
+      phase: phase as SavedRunState['phase'],
+      mode,
+      dynastyRank: mode === 'playoffs' ? dynastyRank : 1,
+      deck: deck.map(serializeCardForRun),
+      slabIds: slabs.map((s) => s.id),
+      comboLevels,
+      comboPlayCounts,
+      packsRippedRun,
+      upgradesBoughtRun,
+      cash,
+      roundIdx,
+      quarter,
+      quarterScore,
+      bestPlayThisRun,
+      shopSlabIds: shopSlabs.map((s) => s.id),
+      shopDrills,
+      quarterPayout,
+      drawUids: drawPile.map((c) => c.uid),
+      handUids: hand.map((c) => c.uid),
+      discardUids: discardPile.map((c) => c.uid),
+      possessionsLeft,
+      possessionsUsed,
+      subsLeft,
+      subsUsed,
+      lastComboId,
+      quarterPlayedComboIds,
+    };
+
+    lastSavedRunRef.current = snapshot;
+    saveActiveRun(snapshot, idbHydrated && idbAvailableRef.current);
+  }, [
+    isScoring,
+    phase,
+    mode,
+    dynastyRank,
+    deck,
+    slabs,
+    comboLevels,
+    comboPlayCounts,
+    packsRippedRun,
+    upgradesBoughtRun,
+    cash,
+    roundIdx,
+    quarter,
+    quarterScore,
+    bestPlayThisRun,
+    shopSlabs,
+    shopDrills,
+    quarterPayout,
+    drawPile,
+    hand,
+    discardPile,
+    possessionsLeft,
+    possessionsUsed,
+    subsLeft,
+    subsUsed,
+    lastComboId,
+    quarterPlayedComboIds,
+    idbHydrated,
+  ]);
 
   useEffect(() => {
     sfx.setAmbientActive(phase === 'game' || phase === 'shop');
@@ -291,8 +479,10 @@ export default function App() {
     setModalTab(null);
     setShowBinder(false);
     setShowRookieMaker(false);
+    setShowVaultBackup(false);
     setQuarterPayout(null);
     setOpeningPack(null);
+    setSavedRun(lastSavedRunRef.current);
     setPhase('title');
   }, []);
 
@@ -305,6 +495,7 @@ export default function App() {
   const [rookieRetryEpoch, setRookieRetryEpoch] = useState(0);
   const [deckRetryEpoch, setDeckRetryEpoch] = useState(0);
   const [packRetryEpoch, setPackRetryEpoch] = useState(0);
+  const [vaultBackupRetryEpoch, setVaultBackupRetryEpoch] = useState(0);
   const refundedPackIdsRef = useRef<Set<string>>(new Set());
 
   const HobbyShop = useMemo(() => hobbyShopLoader.loadComponent(), [shopRetryEpoch]);
@@ -318,12 +509,17 @@ export default function App() {
     [deckRetryEpoch]
   );
   const PackRipperModal = useMemo(() => packRipperLoader.loadComponent(), [packRetryEpoch]);
+  const VaultBackupModal = useMemo(
+    () => vaultBackupLoader.loadComponent(),
+    [vaultBackupRetryEpoch]
+  );
 
   const handleRetryShop = useCallback(() => setShopRetryEpoch((n) => n + 1), []);
   const handleRetryBinder = useCallback(() => setBinderRetryEpoch((n) => n + 1), []);
   const handleRetryRookie = useCallback(() => setRookieRetryEpoch((n) => n + 1), []);
   const handleRetryDeck = useCallback(() => setDeckRetryEpoch((n) => n + 1), []);
   const handleRetryPack = useCallback(() => setPackRetryEpoch((n) => n + 1), []);
+  const handleRetryVaultBackup = useCallback(() => setVaultBackupRetryEpoch((n) => n + 1), []);
 
   const toggleSound = useCallback(() => {
     const next = !soundOnRef.current;
@@ -361,6 +557,28 @@ export default function App() {
     setShowRookieMaker(true);
   }, []);
 
+  const handleOpenVaultBackup = useCallback(() => {
+    capturePendingDialogTrigger();
+    setShowBinder(false);
+    setShowVaultBackup(true);
+  }, []);
+
+  const handleCloseVaultBackup = useCallback(() => {
+    setShowVaultBackup(false);
+  }, []);
+
+  const handleRestoreVault = useCallback(
+    (nextHof: HallOfFame, nextBinder: CollectionBinder) => {
+      setHof(nextHof);
+      setBinder(nextBinder);
+    },
+    []
+  );
+
+  const handleSetFranchiseStar = useCallback((playerId: string | null) => {
+    setHof((prev) => ({ ...prev, franchiseStarId: playerId }));
+  }, []);
+
   const handleCloseRookieMaker = useCallback(() => {
     setShowRookieMaker(false);
   }, []);
@@ -378,7 +596,8 @@ export default function App() {
     activeSlabs: SlabTemplate[],
     targetRoundIdx: number,
     targetQuarter: number,
-    activeMode: GameMode = mode
+    activeMode: GameMode = mode,
+    activeDynastyRank: number = dynastyRank
   ) => {
     clearScoringTimers();
     isScoringRef.current = false;
@@ -387,8 +606,13 @@ export default function App() {
     const initialHand = shuffled.slice(0, HAND_SIZE);
     const remainingDraw = shuffled.slice(HAND_SIZE);
 
-    const activeRivals = activeMode === 'quick' ? [QUICK_GAME_RIVAL] : PLAYOFF_RIVALS;
-    const rival = activeRivals[Math.min(targetRoundIdx, activeRivals.length - 1)];
+    const rival = getRivalForRound(activeMode, targetRoundIdx, activeDynastyRank);
+    const nextOt = getOvertimeRound(activeMode, targetRoundIdx);
+    if (nextOt > 0) {
+      setHof((prev) =>
+        nextOt > prev.bestOvertimeRound ? { ...prev, bestOvertimeRound: nextOt } : prev
+      );
+    }
     const hasLockdown = activeSlabs.some((s) => s.id === 'slab_lockdown');
     const hasEmbiidInDeck = activeDeck.some((c) => c.templateId === 'embiid');
     const isOkcPressQ4 =
@@ -414,6 +638,7 @@ export default function App() {
     setSubsLeft(startingSubs);
     setSubsUsed(0);
     setLastComboId(null);
+    setQuarterPlayedComboIds([]);
     setScoring(null);
     setLastPlaySlam(null);
     setScoreArcEvent(null);
@@ -422,26 +647,88 @@ export default function App() {
     setModalTab(null);
     setShowBinder(false);
     setShowRookieMaker(false);
+    setShowVaultBackup(false);
     setOpeningPack(null);
     setQuarterPayout(null);
     setPhase('game');
   };
 
-  const handleStartGame = (selectedMode: GameMode) => {
+  const handleStartGame = (selectedMode: GameMode, requestedDynastyRank = 1) => {
     resetConfetti();
     sfx.playBuzzerWin(true);
-    const starter = generateStarterDeck(hof.savedRookies);
+    clearActiveRun();
+    const effectiveDynasty =
+      selectedMode === 'playoffs'
+        ? Math.max(1, Math.min(hof.highestDynastyUnlocked, Math.floor(requestedDynastyRank || 1)))
+        : 1;
+    const startingCash =
+      selectedMode === 'playoffs' ? getDynastyStartingCash(effectiveDynasty) : 8;
+    const starter = generateStarterDeck(hof.savedRookies, binder, hof.franchiseStarId ?? null);
     setBinder((prev) => recordCardsInBinder(prev, starter));
     setMode(selectedMode);
+    setDynastyRank(effectiveDynasty);
     setDeck(starter);
     setSlabs([]);
     setComboLevels({});
     setComboPlayCounts({});
     setPacksRippedRun(0);
-    setCash(8);
+    setUpgradesBoughtRun(0);
+    setCash(startingCash);
     setBestPlayThisRun(0);
     setHof((prev) => ({ ...prev, gamesPlayed: prev.gamesPlayed + 1 }));
-    startQuarter(starter, [], 0, 1, selectedMode);
+    startQuarter(starter, [], 0, 1, selectedMode, effectiveDynasty);
+  };
+
+  const handleResumeRun = () => {
+    const candidate = savedRun ?? lastSavedRunRef.current;
+    if (!candidate) return;
+    const hydrated = deserializeSavedRun(candidate, binder, hof.savedRookies);
+    if (!hydrated) {
+      clearActiveRun();
+      return;
+    }
+    resetConfetti();
+    clearScoringTimers();
+    isScoringRef.current = false;
+    setScoring(null);
+    setLastPlaySlam(null);
+    setScoreArcEvent(null);
+    setSlamEvent(null);
+    setComboPulseEvent(null);
+    setModalTab(null);
+    setShowBinder(false);
+    setShowRookieMaker(false);
+    setShowVaultBackup(false);
+    setOpeningPack(null);
+
+    setMode(hydrated.mode);
+    setDynastyRank(hydrated.dynastyRank);
+    setDeck(hydrated.deck);
+    setSlabs(hydrated.slabs);
+    setComboLevels(hydrated.comboLevels);
+    setComboPlayCounts(hydrated.comboPlayCounts);
+    setPacksRippedRun(hydrated.packsRippedRun);
+    setUpgradesBoughtRun(hydrated.upgradesBoughtRun);
+    setCash(hydrated.cash);
+    setRoundIdx(hydrated.roundIdx);
+    setQuarter(hydrated.quarter);
+    setQuarterScore(hydrated.quarterScore);
+    setBestPlayThisRun(hydrated.bestPlayThisRun);
+    setShopSlabs(hydrated.shopSlabs);
+    setShopDrills(hydrated.shopDrills);
+    setQuarterPayout(hydrated.quarterPayout);
+    setDrawPile(hydrated.drawPile);
+    setHand(hydrated.hand);
+    setDiscardPile(hydrated.discardPile);
+    selectedUidsRef.current = [];
+    setSelectedUids([]);
+    setPossessionsLeft(hydrated.possessionsLeft);
+    setPossessionsUsed(hydrated.possessionsUsed);
+    setSubsLeft(hydrated.subsLeft);
+    setSubsUsed(hydrated.subsUsed);
+    setLastComboId(hydrated.lastComboId);
+    setQuarterPlayedComboIds(hydrated.quarterPlayedComboIds);
+    setPhase(hydrated.phase);
   };
 
   const sortedHand = useMemo(() => {
@@ -458,6 +745,11 @@ export default function App() {
 
   const selectedCards = useMemo(
     () => sortedHand.filter((c) => selectedUids.includes(c.uid)),
+    [sortedHand, selectedUids]
+  );
+
+  const unplayedHandCards = useMemo(
+    () => sortedHand.filter((c) => !selectedUids.includes(c.uid)),
     [sortedHand, selectedUids]
   );
 
@@ -481,6 +773,9 @@ export default function App() {
       lastComboId,
       currentCash: cash,
       packsRippedRun,
+      quarterPlayedComboIds,
+      upgradesBoughtRun,
+      unplayedHandCards,
     });
   }, [
     isScoring,
@@ -495,6 +790,9 @@ export default function App() {
     lastComboId,
     cash,
     packsRippedRun,
+    quarterPlayedComboIds,
+    upgradesBoughtRun,
+    unplayedHandCards,
   ]);
 
   const previewCombo = synergyPreview.combo;
@@ -522,8 +820,6 @@ export default function App() {
     lastPreviewTierRef.current = tier;
   }, [isScoring, previewCombo, synergyPreview.activeAbilityUids.size]);
 
-  const phaseRef = useRef(phase);
-  phaseRef.current = phase;
   const selectedUidsRef = useRef(selectedUids);
   selectedUidsRef.current = selectedUids;
 
@@ -609,6 +905,44 @@ export default function App() {
     nextPossLeft: number,
     startingCashBeforePlay: number
   ) => {
+    // Midas Chrome permanent gilding runs at the VERY TOP before Victory / Game Over / Reshuffle branches!
+    // Matches evaluatePossession's activeBaseCardsCount guard: Base cards locked out by Celtics Finals Lock do NOT gild (KD is immune).
+    const hasMidasChrome = slabs.some((s) => s.id === 'slab_midas_chrome');
+    const celticsLockActive =
+      activeBossModifier?.id === 'chrome_championship' &&
+      !slabs.some((s) => s.id === 'slab_lockdown') &&
+      !played.some((c) => c.templateId === 'embiid');
+    const isActiveMidasBaseCard = (c: CardInstance) =>
+      c.refractor === 'base' && (!celticsLockActive || c.templateId === 'kd');
+    const gildedPlayed = hasMidasChrome
+      ? played.map((c) =>
+          isActiveMidasBaseCard(c)
+            ? {
+                ...c,
+                refractor: 'refractor' as const,
+                serialNumber: undefined,
+              }
+            : c
+        )
+      : played;
+
+    if (hasMidasChrome) {
+      const newlyGilded = gildedPlayed.filter(
+        (c, i) => isActiveMidasBaseCard(played[i]) && c.refractor === 'refractor'
+      );
+      if (newlyGilded.length > 0) {
+        const gildedByUid = new Map(newlyGilded.map((c) => [c.uid, c]));
+        setDeck((prev) => prev.map((c) => gildedByUid.get(c.uid) ?? c));
+        setBinder((prev) => {
+          let next = prev;
+          for (const gc of newlyGilded) {
+            next = recordVaultUpgradeInBinder(next, gc);
+          }
+          return next;
+        });
+      }
+    }
+
     const newQuarterScore = quarterScore + result.totalScore;
     const cashAfterPlay = startingCashBeforePlay + result.cashEarned;
     setQuarterScore(newQuarterScore);
@@ -621,6 +955,9 @@ export default function App() {
       targetY: haloPos.y,
     });
     setLastComboId(result.combo.id);
+    setQuarterPlayedComboIds((prev) =>
+      prev.includes(result.combo.id) ? prev : [...prev, result.combo.id]
+    );
     setComboPlayCounts((prev) => ({
       ...prev,
       [result.combo.id]: (prev[result.combo.id] ?? 0) + 1,
@@ -646,26 +983,73 @@ export default function App() {
         setModalTab(null);
         setShowBinder(false);
 
-        // Cooper Flagg permanent scaling!
-        let flaggUpgraded = false;
-        const upgradedDeck = deck.map((c) => {
-          if (c.templateId === 'flagg') {
-            flaggUpgraded = true;
-            return { ...c, bonusPermanentPts: c.bonusPermanentPts + 15 };
-          }
-          return c;
-        });
-        if (flaggUpgraded) setDeck(upgradedDeck);
+        // Cooper Flagg run-only scaling (computed synchronously, applied functionally so Midas gilding is never clobbered!)
+        const flaggUpgraded = deck.some((c) => c.templateId === 'flagg');
+        if (flaggUpgraded) {
+          setDeck((prev) =>
+            prev.map((c) =>
+              c.templateId === 'flagg'
+                ? {
+                    ...c,
+                    bonusPermanentPts: c.bonusPermanentPts + 15,
+                    runBonusPts: (c.runBonusPts ?? 0) + 15,
+                  }
+                : c
+            )
+          );
+        }
 
-        const isFinalQuarterOfRun =
-          quarter === 4 && roundIdx === rivalsList.length - 1;
+        const finalRegularRoundIdx = mode === 'quick' ? 0 : PLAYOFF_RIVALS.length - 1;
+        const isFinalQuarterOfRun = quarter === 4 && roundIdx === finalRegularRoundIdx;
+
+        const baseBonus = 7 + Math.min(roundIdx, 12) * 2 + (quarter === 4 ? 4 : 0);
+        const leftoverBonus = nextPossLeft * 2;
+        const interestBonus = Math.min(5, Math.floor(cashAfterPlay / 5));
+        const slabBonus = slabs.some((s) => s.id === 'slab_gold_case') ? 5 : 0;
+        const dynastyBonus = mode === 'playoffs' ? getDynastyQuarterCashBonus(dynastyRank) : 0;
+        const total = baseBonus + leftoverBonus + interestBonus + slabBonus + dynastyBonus;
+        const unlockedDynastyRank =
+          isFinalQuarterOfRun &&
+          mode === 'playoffs' &&
+          dynastyRank >= hof.highestDynastyUnlocked &&
+          dynastyRank < MAX_DYNASTY_RANK
+            ? dynastyRank + 1
+            : undefined;
+
+        const payout: QuarterPayout = {
+          baseBonus,
+          leftoverBonus,
+          interestBonus,
+          slabBonus,
+          dynastyBonus,
+          total,
+          flaggUpgraded,
+          ...(unlockedDynastyRank !== undefined ? { unlockedDynastyRank } : {}),
+        };
+
+        setQuarterPayout(payout);
 
         if (isFinalQuarterOfRun) {
+          if (mode === 'quick') {
+            clearActiveRun();
+          }
           sfx.playBuzzerWin();
-          setHof((prev) => ({
-            ...prev,
-            championshipsWon: prev.championshipsWon + 1,
-          }));
+          setHof((prev) => {
+            const nextBestDynasty =
+              mode === 'playoffs' ? Math.max(prev.bestDynastyWon, dynastyRank) : prev.bestDynastyWon;
+            const nextHighestUnlocked =
+              mode === 'playoffs' &&
+              dynastyRank >= prev.highestDynastyUnlocked &&
+              dynastyRank < MAX_DYNASTY_RANK
+                ? dynastyRank + 1
+                : prev.highestDynastyUnlocked;
+            return {
+              ...prev,
+              championshipsWon: prev.championshipsWon + 1,
+              bestDynastyWon: nextBestDynasty,
+              highestDynastyUnlocked: nextHighestUnlocked,
+            };
+          });
           fireConfetti({
             particleCount: 160,
             spread: 110,
@@ -676,21 +1060,7 @@ export default function App() {
           return;
         }
 
-        const baseBonus = 7 + roundIdx * 2 + (quarter === 4 ? 4 : 0);
-        const leftoverBonus = nextPossLeft * 2;
-        const interestBonus = Math.min(5, Math.floor(cashAfterPlay / 5));
-        const slabBonus = slabs.some((s) => s.id === 'slab_gold_case') ? 5 : 0;
-        const total = baseBonus + leftoverBonus + interestBonus + slabBonus;
-
         setCash((c) => c + total);
-        setQuarterPayout({
-          baseBonus,
-          leftoverBonus,
-          interestBonus,
-          slabBonus,
-          total,
-          flaggUpgraded,
-        });
         sfx.playBuzzerWin();
         fireConfetti({
           particleCount: 70,
@@ -711,6 +1081,7 @@ export default function App() {
         setScoring(null);
         setModalTab(null);
         setShowBinder(false);
+        clearActiveRun();
         sfx.playGameOverBuzzer();
         setPhase('gameover');
       }, 820);
@@ -725,7 +1096,7 @@ export default function App() {
         cardsNeeded,
         drawPile,
         discardPile,
-        played
+        gildedPlayed
       );
       setHand([...keptHand, ...drawn]);
       setDrawPile(nextDraw);
@@ -757,6 +1128,9 @@ export default function App() {
       lastComboId,
       currentCash: cashSnapshot,
       packsRippedRun,
+      quarterPlayedComboIds,
+      upgradesBoughtRun,
+      unplayedHandCards: keptHand,
     });
 
     setHand(keptHand);
@@ -768,7 +1142,12 @@ export default function App() {
     setLastPlaySlam(null);
 
     clearScoringTimers();
-    const stepDelay = result.steps.length > 12 ? 190 : 250;
+    const stepDelay =
+      result.steps.length > 22
+        ? Math.max(90, Math.floor(4200 / result.steps.length))
+        : result.steps.length > 12
+          ? 190
+          : 250;
     const initialOffset = 110; // Let primary button click settle before step 0 harmonic tick
     result.steps.forEach((step, idx) => {
       const id = window.setTimeout(() => {
@@ -817,10 +1196,10 @@ export default function App() {
       return { nextRoundIdx: roundIdx, nextQuarter: quarter + 1 };
     }
     return {
-      nextRoundIdx: Math.min(roundIdx + 1, rivalsList.length - 1),
+      nextRoundIdx: roundIdx + 1,
       nextQuarter: 1,
     };
-  }, [quarter, roundIdx, rivalsList.length]);
+  }, [quarter, roundIdx]);
 
   const favoredDrillIds = useMemo(
     () => Array.from(new Set([...Object.keys(comboLevels), ...Object.keys(comboPlayCounts)])),
@@ -843,6 +1222,21 @@ export default function App() {
     setPhase('shop');
   };
 
+  const handleEnterEndless = () => {
+    if (phase !== 'victory' || mode !== 'playoffs') return;
+    resetConfetti();
+    sfx.playCashRegister();
+    if (quarterPayout) {
+      setCash((c) => c + quarterPayout.total);
+    }
+    setQuarterPayout(null);
+    setModalTab(null);
+    setShowBinder(false);
+    setShopSlabs(rollShopSlabs(slabs, 3));
+    setShopDrills(rollShopDrills(3, favoredDrillIds));
+    setPhase('shop');
+  };
+
   const handleBuyPack = (packType: PackType) => {
     if (phase !== 'shop' || openingPack !== null) return;
     const config = PACK_CONFIGS[packType];
@@ -851,7 +1245,7 @@ export default function App() {
     sfx.playCashRegister();
     setCash((c) => c - config.price);
     const ownedIds = new Set(Object.keys(binder));
-    const rolled = generatePackCards(packType, ownedIds);
+    const rolled = generatePackCards(packType, ownedIds, binder);
     const newCardIds = new Set(
       rolled.filter((c) => !c.template.isCustom && !ownedIds.has(c.templateId)).map((c) => c.templateId)
     );
@@ -901,6 +1295,7 @@ export default function App() {
     if (cash < DRILL_COST || !shopDrills.includes(comboId)) return;
     sfx.playCardReveal(4);
     setCash((c) => c - DRILL_COST);
+    setUpgradesBoughtRun((u) => u + 1);
     setComboLevels((prev) => ({
       ...prev,
       [comboId]: (prev[comboId] ?? 1) + 1,
@@ -917,6 +1312,19 @@ export default function App() {
     setSlabs((prev) => prev.filter((s) => s.id !== slabId));
   };
 
+  const handleMoveSlab = (slabId: string, delta: -1 | 1) => {
+    if (phase !== 'shop') return;
+    setSlabs((prev) => {
+      const idx = prev.findIndex((s) => s.id === slabId);
+      const nextIdx = idx + delta;
+      if (idx < 0 || nextIdx < 0 || nextIdx >= prev.length) return prev;
+      const copy = [...prev];
+      const [item] = copy.splice(idx, 1);
+      copy.splice(nextIdx, 0, item);
+      return copy;
+    });
+  };
+
   const handleRerollSlabs = () => {
     if (phase !== 'shop') return;
     if (cash < REROLL_COST) return;
@@ -926,13 +1334,67 @@ export default function App() {
     setShopDrills(rollShopDrills(3, favoredDrillIds));
   };
 
-  const handleUpgradeCard = (cardUid: string, cost: number) => {
+  const handleUpgradeCard = (cardUid: string) => {
     if (phase !== 'shop') return;
-    if (cash < cost) return;
     const target = deck.find((c) => c.uid === cardUid);
     if (!target) return;
     const nextTier = getNextRefractorTier(target.refractor);
-    if (!nextTier) return;
+
+    const persistCardUpgrade = (updatedCard: CardInstance) => {
+      if (updatedCard.template.isCustom) {
+        const paidPts = Math.max(
+          0,
+          updatedCard.bonusPermanentPts - (updatedCard.runBonusPts ?? 0)
+        );
+        const prestige = Math.max(0, Math.floor(updatedCard.prestigeLevel ?? 0));
+        setHof((prev) => ({
+          ...prev,
+          savedRookies: prev.savedRookies.map((rc) => {
+            if (!rc.id || rc.id !== updatedCard.templateId) return rc;
+            const prevTier = rc.bestRefractor ?? 'prism';
+            const nextBestTier =
+              REFRACTORS[updatedCard.refractor].tierIndex > REFRACTORS[prevTier].tierIndex
+                ? updatedCard.refractor
+                : prevTier;
+            return {
+              ...rc,
+              bestRefractor: nextBestTier,
+              bestBonusPts: Math.max(rc.bestBonusPts ?? 0, paidPts),
+              bestPrestigeLevel: Math.max(rc.bestPrestigeLevel ?? 0, prestige),
+            };
+          }),
+        }));
+      } else {
+        setBinder((prev) => recordVaultUpgradeInBinder(prev, updatedCard));
+      }
+    };
+
+    if (!nextTier) {
+      const currentPrestige = target.prestigeLevel ?? 0;
+      const cost = getPrestigeCost(currentPrestige);
+      if (cash < cost) return;
+
+      const prestigedCard: CardInstance = {
+        ...target,
+        prestigeLevel: currentPrestige + 1,
+        bonusPermanentPts: target.bonusPermanentPts + PRESTIGE_PTS_BONUS,
+      };
+      setCash((c) => c - cost);
+      setUpgradesBoughtRun((u) => u + 1);
+      setDeck((prev) => prev.map((card) => (card.uid === cardUid ? prestigedCard : card)));
+      persistCardUpgrade(prestigedCard);
+      sfx.playCardReveal(7);
+      fireConfetti({
+        particleCount: 45,
+        spread: 60,
+        origin: { y: 0.55 },
+        colors: ['#fef08a', '#fbbf24', '#38bdf8'],
+      });
+      return;
+    }
+
+    const cost = REFRACTORS[target.refractor].upgradeCost;
+    if (cash < cost) return;
 
     const newSerial = rollSerialNumber(nextTier);
     const upgradedCard: CardInstance = {
@@ -942,8 +1404,9 @@ export default function App() {
       bonusPermanentPts: target.bonusPermanentPts + FOIL_LAB_PTS_BONUS,
     };
     setCash((c) => c - cost);
+    setUpgradesBoughtRun((u) => u + 1);
     setDeck((prev) => prev.map((card) => (card.uid === cardUid ? upgradedCard : card)));
-    setBinder((prev) => recordCardsInBinder(prev, [upgradedCard]));
+    persistCardUpgrade(upgradedCard);
 
     sfx.playCardReveal(REFRACTORS[nextTier].tierIndex);
     if (nextTier === 'superfractor') {
@@ -973,14 +1436,12 @@ export default function App() {
 
   const handleSaveCustomRookie = (rc: CustomRookieConfig) => {
     sfx.playCardReveal(5);
-    const { next } = addSavedRookie(hof, rc);
-    setHof(next);
+    setHof((prev) => addSavedRookie(prev, rc));
   };
 
   const handleRemoveCustomRookie = (idx: number) => {
     sfx.playCardSelect(false);
-    const next = removeSavedRookie(hof, idx);
-    setHof(next);
+    setHof((prev) => removeSavedRookie(prev, idx));
   };
 
   const currentStep: ScoreStep | null = scoring
@@ -1005,19 +1466,23 @@ export default function App() {
 
   // === RENDER SCREENS ===
   if (phase === 'title') {
-    const isTitleOverlayOpen = showRookieMaker || showBinder;
+    const isTitleOverlayOpen = showRookieMaker || showBinder || showVaultBackup;
     return (
       <>
         <div inert={isTitleOverlayOpen || undefined} aria-hidden={isTitleOverlayOpen || undefined}>
           <TitleScreen
             hof={hof}
+            binder={binder}
             collectedCount={collectedCount}
+            savedRun={savedRun}
             soundOn={soundOn}
             paused={isTitleOverlayOpen}
             onToggleSound={toggleSound}
             onStartGame={handleStartGame}
+            onResumeRun={handleResumeRun}
             onOpenRookieMaker={handleOpenRookieMaker}
             onOpenBinder={handleOpenTitleBinder}
+            onOpenVaultBackup={handleOpenVaultBackup}
           />
         </div>
         {showRookieMaker && (
@@ -1044,7 +1509,29 @@ export default function App() {
             onRetry={handleRetryBinder}
             resetKey={`binder_${binderRetryEpoch}`}
           >
-            <CollectionBinderModal binder={binder} onClose={handleCloseBinder} />
+            <CollectionBinderModal
+              binder={binder}
+              franchiseStarId={hof.franchiseStarId ?? null}
+              onSetFranchiseStar={handleSetFranchiseStar}
+              onOpenVaultBackup={handleOpenVaultBackup}
+              onClose={handleCloseBinder}
+            />
+          </LazyBoundary>
+        )}
+        {showVaultBackup && (
+          <LazyBoundary
+            kind="modal"
+            label="Vault Backup"
+            onDismiss={handleCloseVaultBackup}
+            onRetry={handleRetryVaultBackup}
+            resetKey={`vault_backup_${vaultBackupRetryEpoch}`}
+          >
+            <VaultBackupModal
+              hof={hof}
+              binder={binder}
+              onRestoreVault={handleRestoreVault}
+              onClose={handleCloseVaultBackup}
+            />
           </LazyBoundary>
         )}
       </>
@@ -1052,7 +1539,8 @@ export default function App() {
   }
 
   if (phase === 'shop' || phase === 'pack_open') {
-    const nextRival = rivalsList[nextQuarterInfo.nextRoundIdx];
+    const nextRival = getRivalForRound(mode, nextQuarterInfo.nextRoundIdx, dynastyRank);
+    const nextOvertimeRound = getOvertimeRound(mode, nextQuarterInfo.nextRoundIdx);
     const isPackOverlayOpen = phase === 'pack_open' && openingPack !== null;
     const handleDismissFailedPack = () => {
       if (openingPack && !refundedPackIdsRef.current.has(openingPack.id)) {
@@ -1080,11 +1568,13 @@ export default function App() {
               comboLevels={comboLevels}
               nextRival={nextRival}
               nextQuarter={nextQuarterInfo.nextQuarter}
+              nextOvertimeRound={nextOvertimeRound}
               paused={isPackOverlayOpen}
               onBuyPack={handleBuyPack}
               onBuySlab={handleBuySlab}
               onBuyDrill={handleBuyDrill}
               onSellSlab={handleSellSlab}
+              onMoveSlab={handleMoveSlab}
               onRerollSlabs={handleRerollSlabs}
               onUpgradeCard={handleUpgradeCard}
               onCutCard={handleCutCard}
@@ -1095,7 +1585,9 @@ export default function App() {
                   deck,
                   slabs,
                   nextQuarterInfo.nextRoundIdx,
-                  nextQuarterInfo.nextQuarter
+                  nextQuarterInfo.nextQuarter,
+                  mode,
+                  dynastyRank
                 );
               }}
             />
@@ -1455,6 +1947,7 @@ export default function App() {
           <div className="vault-glass my-auto w-full max-w-md rounded-2xl border-2 border-amber-300/60 p-6 text-center shadow-[0_0_70px_rgba(251,191,36,0.3)] animate-card-pop">
             <div className="text-4xl mb-2">🏀🔥</div>
             <div className="text-xs font-hud font-bold uppercase tracking-[0.25em] text-cyan-300">
+              {overtimeRound > 0 ? `OVERTIME ${overtimeRound} • ` : ''}
               {currentRival.name} • QUARTER {quarter}
             </div>
             <h2 className="font-display text-3xl bg-gradient-to-r from-amber-200 via-white to-emerald-300 bg-clip-text text-transparent mt-1">
@@ -1462,7 +1955,16 @@ export default function App() {
             </h2>
             <p className="text-sm text-slate-300 mt-1">
               You crushed the target with{' '}
-              <strong className="text-amber-300">{quarterScore.toLocaleString()} PTS</strong>!
+              <strong
+                className="text-amber-300 tabular-nums"
+                title={`${quarterScore.toLocaleString()} PTS`}
+              >
+                {quarterScore >= 10_000_000
+                  ? formatCompactScore(quarterScore)
+                  : quarterScore.toLocaleString()}{' '}
+                PTS
+              </strong>
+              !
             </p>
 
             <div className="mt-5 rounded-xl border border-amber-200/15 bg-black/55 p-4 space-y-2 text-sm">
@@ -1489,6 +1991,14 @@ export default function App() {
                   <span>Hobby Box Case Slab</span>
                   <span className="font-hud font-bold text-emerald-300">
                     +${quarterPayout.slabBonus}
+                  </span>
+                </div>
+              )}
+              {quarterPayout.dynastyBonus > 0 && (
+                <div className="flex justify-between text-slate-300">
+                  <span>Dynasty D{dynastyRank} Bonus</span>
+                  <span className="font-hud font-bold text-amber-300">
+                    +${quarterPayout.dynastyBonus}
                   </span>
                 </div>
               )}
@@ -1536,20 +2046,38 @@ export default function App() {
               {mode === 'playoffs' ? 'YOU WON THE NBA FINALS!' : 'SHOWCASE VICTORY!'}
             </h2>
             <p className="text-slate-300 text-sm mt-2">
-              You defeated the <strong className="text-white">{currentRival.name}</strong> and hoisted the Topps Chrome Championship Trophy!
+              You defeated the <strong className="text-white">{currentRival.name}</strong>
+              {mode === 'playoffs' && dynastyRank > 1 ? ` on Dynasty ${dynastyRank}` : ''} and
+              hoisted the Topps Chrome Championship Trophy!
             </p>
+
+            {quarterPayout?.unlockedDynastyRank && (
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-400/20 border border-amber-300/60 px-3.5 py-1 text-xs font-hud font-bold uppercase tracking-wider text-amber-200">
+                🔥 DYNASTY {quarterPayout.unlockedDynastyRank} UNLOCKED!
+              </div>
+            )}
 
             <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 rounded-xl border border-amber-200/15 bg-black/55 p-3 sm:p-4">
               <div className="min-w-0">
                 <div className="text-[10px] font-hud uppercase text-slate-400">Best Play</div>
-                <div className="font-display text-sm sm:text-xl text-cyan-300 truncate">
-                  {bestPlayThisRun.toLocaleString()}
+                <div
+                  className="font-display text-sm sm:text-xl text-cyan-300 truncate tabular-nums"
+                  title={bestPlayThisRun.toLocaleString()}
+                >
+                  {bestPlayThisRun >= 10_000_000
+                    ? formatCompactScore(bestPlayThisRun)
+                    : bestPlayThisRun.toLocaleString()}
                 </div>
               </div>
               <div className="min-w-0">
                 <div className="text-[10px] font-hud uppercase text-slate-400">Final Q4</div>
-                <div className="font-display text-sm sm:text-xl text-amber-300 truncate">
-                  {quarterScore.toLocaleString()}
+                <div
+                  className="font-display text-sm sm:text-xl text-amber-300 truncate tabular-nums"
+                  title={quarterScore.toLocaleString()}
+                >
+                  {quarterScore >= 10_000_000
+                    ? formatCompactScore(quarterScore)
+                    : quarterScore.toLocaleString()}
                 </div>
               </div>
               <div className="min-w-0">
@@ -1558,14 +2086,43 @@ export default function App() {
               </div>
             </div>
 
-            <div className="mt-6 flex flex-wrap justify-center gap-3">
+            {mode === 'playoffs' && (
               <button
                 type="button"
-                onClick={() => handleStartGame(mode)}
+                onClick={handleEnterEndless}
+                className="btn-bevel-cyan btn-ready-sheen mt-5 w-full flex flex-col items-center justify-center rounded-xl px-5 py-3 cursor-pointer transition-all"
+              >
+                <span className="inline-flex items-center gap-2 font-display text-sm sm:text-base tracking-wide">
+                  <span>ENTER ENDLESS OVERTIME (OT 1)</span>
+                  <ArrowRight className="w-4 h-4 shrink-0" />
+                </span>
+                <span className="text-[10.5px] font-hud font-bold text-cyan-100/90 mt-0.5">
+                  {quarterPayout ? `+$${quarterPayout.total} Finals Payout • ` : ''}
+                  Keep your deck, Prestige 1/1 cards &amp; chase escalating targets!
+                </span>
+              </button>
+            )}
+
+            <div className="mt-4 flex flex-wrap justify-center gap-3">
+              <button
+                type="button"
+                onClick={() =>
+                  handleStartGame(
+                    mode,
+                    mode === 'playoffs'
+                      ? Math.min(
+                          hof.highestDynastyUnlocked,
+                          quarterPayout?.unlockedDynastyRank ?? dynastyRank
+                        )
+                      : 1
+                  )
+                }
                 className="btn-bevel-gold flex items-center gap-2 px-6 py-3 rounded-xl font-display cursor-pointer transition-all"
               >
                 <RotateCcw className="w-4 h-4" />
-                RUN IT BACK!
+                {mode === 'playoffs' && quarterPayout?.unlockedDynastyRank
+                  ? `PLAY DYNASTY ${quarterPayout.unlockedDynastyRank}!`
+                  : 'RUN IT BACK!'}
               </button>
               <button
                 type="button"
@@ -1579,39 +2136,81 @@ export default function App() {
         </div>
       )}
 
-      {/* === GAME OVER OVERLAY === */}
+      {/* === GAME OVER / ENDLESS OVERTIME COMPLETE OVERLAY === */}
       {phase === 'gameover' && (
         <div
           ref={gameOverDialogRef}
           tabIndex={-1}
           role="dialog"
           aria-modal="true"
-          aria-label="Game Over"
+          aria-label={overtimeRound > 0 ? 'Overtime Run Complete' : 'Game Over'}
           className="fixed inset-0 z-50 flex items-start justify-center bg-black/88 backdrop-blur-md modal-safe-backdrop overflow-y-auto outline-none"
         >
-          <div className="vault-glass my-auto w-full max-w-md rounded-2xl border border-rose-500/50 p-6 text-center shadow-2xl animate-card-pop">
-            <div className="text-4xl mb-2">🚨🏀</div>
-            <div className="text-xs font-hud font-bold uppercase tracking-[0.22em] text-rose-400">
-              FINAL BUZZER • {currentRival.name} Q{quarter}
+          <div
+            className={`vault-glass my-auto w-full max-w-md rounded-2xl border p-6 text-center shadow-2xl animate-card-pop ${
+              overtimeRound > 0 ? 'border-amber-300/60' : 'border-rose-500/50'
+            }`}
+          >
+            <div className="text-4xl mb-2">{overtimeRound > 0 ? '🏆🔥' : '🚨🏀'}</div>
+            <div
+              className={`text-xs font-hud font-bold uppercase tracking-[0.22em] ${
+                overtimeRound > 0 ? 'text-amber-300' : 'text-rose-400'
+              }`}
+            >
+              FINAL BUZZER • {overtimeRound > 0 ? `OT ${overtimeRound} • ` : ''}
+              {currentRival.name} Q{quarter}
             </div>
-            <h2 className="font-display text-3xl text-white mt-1">TOUGH LOSS!</h2>
+            <h2
+              className={`font-display text-3xl mt-1 ${
+                overtimeRound > 0
+                  ? 'bg-gradient-to-b from-yellow-200 via-amber-400 to-orange-400 bg-clip-text text-transparent'
+                  : 'text-white'
+              }`}
+            >
+              {overtimeRound > 0 ? 'OVERTIME RUN COMPLETE!' : 'TOUGH LOSS!'}
+            </h2>
             <p className="text-sm text-slate-300 mt-2">
-              You scored <strong className="text-amber-300">{quarterScore.toLocaleString()}</strong> /{' '}
-              <strong className="text-white">{currentTarget.toLocaleString()} PTS</strong>.
-              Grab more Refractors, Playbook Drills &amp; Graded Slabs on the next run!
+              You scored{' '}
+              <strong
+                className="text-amber-300 tabular-nums"
+                title={quarterScore.toLocaleString()}
+              >
+                {quarterScore >= 10_000_000
+                  ? formatCompactScore(quarterScore)
+                  : quarterScore.toLocaleString()}
+              </strong>{' '}
+              /{' '}
+              <strong
+                className="text-white tabular-nums"
+                title={`${currentTarget.toLocaleString()} PTS`}
+              >
+                {currentTarget >= 10_000_000
+                  ? formatCompactScore(currentTarget)
+                  : currentTarget.toLocaleString()}{' '}
+                PTS
+              </strong>
+              .{' '}
+              {overtimeRound > 0
+                ? 'Championship locked in — legendary Endless Overtime push!'
+                : 'Grab more Refractors, Playbook Drills & Graded Slabs on the next run!'}
             </p>
 
-            <div className="mt-4 rounded-xl bg-black/55 border border-white/10 p-3 flex justify-around text-center">
-              <div>
+            <div className="mt-4 rounded-xl bg-black/55 border border-white/10 p-3 flex justify-around text-center gap-2">
+              <div className="min-w-0">
                 <div className="text-[10px] font-hud uppercase text-slate-400">Best Play</div>
-                <div className="font-display text-lg text-cyan-300">
-                  {bestPlayThisRun.toLocaleString()}
+                <div
+                  className="font-display text-lg text-cyan-300 truncate tabular-nums"
+                  title={bestPlayThisRun.toLocaleString()}
+                >
+                  {bestPlayThisRun >= 10_000_000
+                    ? formatCompactScore(bestPlayThisRun)
+                    : bestPlayThisRun.toLocaleString()}
                 </div>
               </div>
-              <div>
+              <div className="min-w-0">
                 <div className="text-[10px] font-hud uppercase text-slate-400">Reached</div>
-                <div className="font-display text-lg text-amber-300">
-                  R{roundIdx + 1} • Q{quarter}
+                <div className="font-display text-lg text-amber-300 tabular-nums">
+                  {overtimeRound > 0 ? `OT ${overtimeRound}` : `R${roundIdx + 1}`} • Q{quarter}
                 </div>
               </div>
             </div>
@@ -1619,7 +2218,7 @@ export default function App() {
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
-                onClick={() => handleStartGame(mode)}
+                onClick={() => handleStartGame(mode, dynastyRank)}
                 className="btn-bevel-gold flex items-center gap-2 px-6 py-3 rounded-xl font-display cursor-pointer transition-all"
               >
                 <RotateCcw className="w-4 h-4" />
@@ -1670,7 +2269,12 @@ export default function App() {
           onRetry={handleRetryBinder}
           resetKey={`court_binder_${binderRetryEpoch}`}
         >
-          <CollectionBinderModal binder={binder} onClose={handleCloseBinder} />
+          <CollectionBinderModal
+            binder={binder}
+            franchiseStarId={hof.franchiseStarId ?? null}
+            onSetFranchiseStar={handleSetFranchiseStar}
+            onClose={handleCloseBinder}
+          />
         </LazyBoundary>
       )}
     </div>

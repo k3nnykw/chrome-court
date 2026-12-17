@@ -1,5 +1,5 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Lock, Search, Sparkles, X } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, Lock, Search, ShieldCheck, Sparkles, Star, X } from 'lucide-react';
 import { MODERN_PLAYERS, TOTAL_SET_CARDS } from '../data/players';
 import { REFRACTORS } from '../data/refractors';
 import { NBA_TEAMS } from '../data/teams';
@@ -36,6 +36,9 @@ function getPlayerSearchIndex(): Map<string, string> {
 
 interface CollectionBinderModalProps {
   binder: CollectionBinder;
+  franchiseStarId?: string | null;
+  onSetFranchiseStar?: (playerId: string | null) => void;
+  onOpenVaultBackup?: () => void;
   onClose: () => void;
 }
 
@@ -45,6 +48,9 @@ const PAGE_SIZE = 24;
 
 export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
   binder,
+  franchiseStarId = null,
+  onSetFranchiseStar,
+  onOpenVaultBackup,
   onClose,
 }) => {
   const [filter, setFilter] = useState<BinderFilter>('all');
@@ -135,7 +141,8 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
         template: p,
         refractor: tier,
         serialNumber: REFRACTORS[tier].serialMax ? 1 : undefined,
-        bonusPermanentPts: 0,
+        bonusPermanentPts: entry.bestBonusPts ?? 0,
+        prestigeLevel: entry.bestPrestigeLevel ?? 0,
       });
     }
     return map;
@@ -235,9 +242,24 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
                       1/1 Superfractors: <strong>{stats.supers}</strong>
                     </span>
                   </div>
-                  <span className="text-slate-400">
-                    Showing <strong className="text-white">{filteredPlayers.length}</strong> cards
-                  </span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {onOpenVaultBackup && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          sfx.playButtonClick('ui');
+                          onOpenVaultBackup();
+                        }}
+                        className="vault-pill inline-flex items-center gap-1 rounded-full border-cyan-300/45 px-3 py-1 min-h-[26px] text-[10.5px] font-hud font-bold uppercase tracking-wider text-cyan-200 hover:brightness-125 cursor-pointer"
+                      >
+                        <ShieldCheck className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                        <span>Vault Backup</span>
+                      </button>
+                    )}
+                    <span className="text-slate-400">
+                      Showing <strong className="text-white">{filteredPlayers.length}</strong> cards
+                    </span>
+                  </div>
                 </div>
               </div>
 
@@ -251,7 +273,7 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
                       ['missing', `Missing (${TOTAL_SET_CARDS - stats.collected})`],
                       ['rookies', 'Rookies RC (50)'],
                       ['legends', 'HOF Legends (10)'],
-                      ['scans', 'Photo Scans (35)'],
+                      ['scans', `Photo Scans (${TOTAL_SET_CARDS})`],
                     ] as Array<[BinderFilter, string]>
                   ).map(([key, label]) => (
                     <button
@@ -302,7 +324,7 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
                         setPage(0);
                       }}
                       placeholder="Search player or #251..."
-                      className="w-full rounded-lg border border-amber-200/20 bg-black/75 pl-8 pr-3 py-1.5 text-base sm:text-xs text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-300"
+                      className="w-full rounded-lg border border-amber-200/20 bg-black/75 pl-8 pr-3 py-1.5 text-base sm:text-xs text-white placeholder:text-slate-400 focus:outline-none focus:border-amber-300"
                     />
                   </div>
                 </div>
@@ -324,6 +346,7 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
                       const entry = binder[p.id];
                       const preview = entry ? previewMap.get(`binder_${p.id}`) : undefined;
                       if (entry && preview) {
+                        const isFranchiseStar = franchiseStarId === p.id;
                         return (
                           <div key={p.id} className="relative flex flex-col items-center">
                             <ChromeCard
@@ -337,6 +360,11 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
                               <span>•</span>
                               <span>Pulled ×{entry.count}</span>
                             </div>
+                            {isFranchiseStar && (
+                              <span className="mt-1 px-2 py-0.5 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-hud text-[9px] font-extrabold uppercase tracking-wider shadow border border-yellow-100">
+                                ★ FRANCHISE STAR
+                              </span>
+                            )}
                           </div>
                         );
                       }
@@ -388,15 +416,15 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
                             <div className="font-display text-xs text-slate-300 leading-tight">
                               {p.name}
                             </div>
-                            <div className="text-[10px] font-hud text-slate-500 mt-0.5">
+                            <div className="text-[10px] font-hud text-slate-400 mt-0.5">
                               {p.teamName}
                             </div>
-                            <div className="mt-2 px-2 py-0.5 rounded bg-black/70 border border-white/10 text-[9px] font-hud text-slate-400">
+                            <div className="mt-2 px-2 py-0.5 rounded bg-black/70 border border-white/10 text-[9px] font-hud text-slate-300">
                               {p.position} • {p.playstyle}
                             </div>
                           </div>
 
-                          <div className="text-center text-[9px] font-hud uppercase tracking-wider text-slate-500 border-t border-white/10 pt-1.5">
+                          <div className="text-center text-[9px] font-hud uppercase tracking-wider text-slate-400 border-t border-white/10 pt-1.5">
                             Rip Packs to Unlock
                           </div>
                         </div>
@@ -488,14 +516,53 @@ export const CollectionBinderModal: React.FC<CollectionBinderModalProps> = ({
                 {inspectedCard.template.teamName} • #{inspectedCard.template.jerseyNumber} •{' '}
                 {inspectedCard.template.position}
               </div>
-              <div className="mt-2 inline-flex items-center gap-2 rounded-full bg-black/60 border border-amber-200/20 px-3 py-1 text-[11px] font-hud text-cyan-200">
+              <div className="mt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-full bg-black/60 border border-amber-200/20 px-3 py-1 text-[11px] font-hud text-cyan-200">
                 Best Finish:{' '}
                 <strong className="text-amber-300">
                   {REFRACTORS[inspectedCard.refractor].name}
                 </strong>
+                {(inspectedCard.prestigeLevel ?? 0) > 0 && (
+                  <>
+                    <span>•</span>
+                    <strong className="text-amber-200">★ P{inspectedCard.prestigeLevel}</strong>
+                  </>
+                )}
                 <span>•</span>
                 <span>Pulled ×{binder[inspectedCard.templateId]?.count ?? 1}</span>
               </div>
+
+              {onSetFranchiseStar && (
+                <div className="mt-3">
+                  {franchiseStarId === inspectedCard.templateId ? (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.playButtonClick('ui');
+                        onSetFranchiseStar(null);
+                      }}
+                      className="vault-pill inline-flex items-center gap-1.5 rounded-xl border-amber-300/60 px-4 py-2 text-xs font-hud font-bold uppercase tracking-wider text-amber-200 hover:brightness-125 cursor-pointer"
+                    >
+                      <Star className="w-3.5 h-3.5 fill-amber-300 text-amber-300" />
+                      <span>Franchise Star Active (Tap to Clear)</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.playCardReveal(5);
+                        onSetFranchiseStar(inspectedCard.templateId);
+                      }}
+                      className="btn-bevel-gold inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-display tracking-wide cursor-pointer"
+                    >
+                      <Star className="w-3.5 h-3.5" />
+                      <span>SET AS FRANCHISE STAR</span>
+                    </button>
+                  )}
+                  <p className="mt-1 text-[10px] font-hud text-slate-400">
+                    Starts in your 14-card deck every run with full Chrome Vault upgrades!
+                  </p>
+                </div>
+              )}
             </div>
           </div>
         </div>

@@ -210,8 +210,124 @@ export const PSA_SLABS: SlabTemplate[] = [
     accentColor: '#10b981',
     icon: '🛡️',
   },
+  {
+    id: 'slab_blueprint',
+    name: 'Playbook Blueprint',
+    grade: 'BGS 10',
+    certNumber: '00202601',
+    subtitle: 'BLACK LABEL • COPYCAT',
+    description:
+      'Copies the scoring effect of the nearest scoring Slab to its left (or right if none to its left)!',
+    price: 14,
+    accentColor: '#38bdf8',
+    icon: '📐',
+  },
+  {
+    id: 'slab_first_option',
+    name: 'First Option',
+    grade: 'PSA 10',
+    certNumber: '23000001',
+    subtitle: 'GEM MT 10 • LEAD SCORER',
+    description:
+      'Retriggers the FIRST (leftmost) played card in your lineup 1 extra time (stacks with Red & 1/1)!',
+    price: 12,
+    accentColor: '#fbbf24',
+    icon: '☝️',
+  },
+  {
+    id: 'slab_clutch_dusk',
+    name: 'Fourth-Quarter Closer',
+    grade: 'BGS 10',
+    certNumber: '00000024',
+    subtitle: 'BLACK LABEL • CLUTCH',
+    description:
+      'On your FINAL possession of any quarter, retriggers EVERY played card in your lineup 1 extra time!',
+    price: 13,
+    accentColor: '#f43f5e',
+    icon: '⏱️',
+  },
+  {
+    id: 'slab_midas_chrome',
+    name: 'Midas Chrome',
+    grade: 'BGS 10',
+    certNumber: '00797979',
+    subtitle: 'BLACK LABEL • FOIL ALCHEMY',
+    description:
+      'Every active Base Chrome card you play gets +20 PTS & upgrades into a Refractor permanently (saved to Vault)!',
+    price: 13,
+    accentColor: '#eab308',
+    icon: '✨',
+  },
+  {
+    id: 'slab_heat_check',
+    name: 'Heat Check',
+    grade: 'PSA 10',
+    certNumber: '30303030',
+    subtitle: 'GEM MT 10 • REPEAT PLAY',
+    description:
+      'Grants ×2.25 Mult if you play a Play Combo you have already played earlier this quarter!',
+    price: 11,
+    accentColor: '#fb923c',
+    icon: '🌶️',
+  },
+  {
+    id: 'slab_gym_rat',
+    name: 'Gym Rat',
+    grade: 'PSA 10',
+    certNumber: '82400824',
+    subtitle: 'GEM MT 10 • TRAINING',
+    description:
+      'Gains +×0.15 Mult permanently for every Foil upgrade, Prestige level, or Drill bought this run (up to ×4.0)!',
+    price: 11,
+    accentColor: '#22d3ee',
+    icon: '🏋️',
+  },
+  {
+    id: 'slab_bench_mob',
+    name: 'Bench Mob',
+    grade: 'PSA 10',
+    certNumber: '60060060',
+    subtitle: 'GEM MT 10 • BENCH SPARK',
+    description:
+      'Adds 2× the highest unplayed card’s PTS remaining in your hand to your play!',
+    price: 10,
+    accentColor: '#4ade80',
+    icon: '🪑',
+  },
+  {
+    id: 'slab_triple_double',
+    name: 'Triple-Double Engine',
+    grade: 'BGS 10',
+    certNumber: '00151515',
+    subtitle: 'BLACK LABEL • VERSATILE',
+    description:
+      'Grants ×1.5 Mult when playing 3 distinct Playstyles, or ×2.0 Mult for 4+ distinct Playstyles!',
+    price: 12,
+    accentColor: '#c084fc',
+    icon: '🃏',
+  },
 ];
 
 export const SLAB_BY_ID: Record<string, SlabTemplate> = Object.fromEntries(
   PSA_SLABS.map((s) => [s.id, s])
 );
+
+export const NON_COPYABLE_SLAB_IDS = new Set<string>([
+  'slab_blueprint',
+  'slab_sixth_man',
+  'slab_deep_bench',
+  'slab_gold_case',
+  'slab_midas_chrome',
+]);
+
+export function resolveBlueprintTarget(slabs: SlabTemplate[]): SlabTemplate | null {
+  const bpIdx = slabs.findIndex((s) => s.id === 'slab_blueprint');
+  if (bpIdx < 0) return null;
+  for (let i = bpIdx - 1; i >= 0; i -= 1) {
+    if (!NON_COPYABLE_SLAB_IDS.has(slabs[i].id)) return slabs[i];
+  }
+  for (let i = bpIdx + 1; i < slabs.length; i += 1) {
+    if (!NON_COPYABLE_SLAB_IDS.has(slabs[i].id)) return slabs[i];
+  }
+  return null;
+}
