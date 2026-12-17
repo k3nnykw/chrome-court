@@ -167,7 +167,7 @@ export default function App() {
   const [deck, setDeck] = useState<CardInstance[]>([]);
   const [slabs, setSlabs] = useState<SlabTemplate[]>([]);
   const [comboLevels, setComboLevels] = useState<ComboLevels>({});
-  const [usedComboIds, setUsedComboIds] = useState<string[]>([]);
+  const [comboPlayCounts, setComboPlayCounts] = useState<Record<string, number>>({});
   const [packsRippedRun, setPacksRippedRun] = useState(0);
   const [cash, setCash] = useState(8);
   const [roundIdx, setRoundIdx] = useState(0);
@@ -436,7 +436,7 @@ export default function App() {
     setDeck(starter);
     setSlabs([]);
     setComboLevels({});
-    setUsedComboIds([]);
+    setComboPlayCounts({});
     setPacksRippedRun(0);
     setCash(8);
     setBestPlayThisRun(0);
@@ -621,9 +621,10 @@ export default function App() {
       targetY: haloPos.y,
     });
     setLastComboId(result.combo.id);
-    setUsedComboIds((prev) =>
-      prev.includes(result.combo.id) ? prev : [...prev, result.combo.id]
-    );
+    setComboPlayCounts((prev) => ({
+      ...prev,
+      [result.combo.id]: (prev[result.combo.id] ?? 0) + 1,
+    }));
     if (result.cashEarned > 0) {
       setCash(cashAfterPlay);
     }
@@ -822,9 +823,13 @@ export default function App() {
   }, [quarter, roundIdx, rivalsList.length]);
 
   const favoredDrillIds = useMemo(
-    () => Array.from(new Set([...Object.keys(comboLevels), ...usedComboIds])),
-    [comboLevels, usedComboIds]
+    () => Array.from(new Set([...Object.keys(comboLevels), ...Object.keys(comboPlayCounts)])),
+    [comboLevels, comboPlayCounts]
   );
+
+  const okcRepeatPenaltyActive =
+    activeBossModifier?.id === 'perimeter_lock' &&
+    !slabs.some((s) => s.id === 'slab_lockdown');
 
   const enterHobbyShop = () => {
     if (phase !== 'quarter_clear') return;
@@ -1644,8 +1649,14 @@ export default function App() {
           <DeckAndPlaybookModal
             initialTab={modalTab}
             deck={deck}
+            hand={sortedHand}
+            selectedCards={selectedCards}
+            selectedComboId={previewCombo?.id ?? null}
+            lastComboId={lastComboId}
             drawPileUids={drawPileUids}
             comboLevels={comboLevels}
+            comboPlayCounts={comboPlayCounts}
+            okcRepeatPenaltyActive={okcRepeatPenaltyActive}
             onClose={handleCloseModalTab}
           />
         </LazyBoundary>
