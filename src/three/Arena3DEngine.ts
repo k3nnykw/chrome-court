@@ -72,7 +72,6 @@ interface DeviceGpuProfile {
   dustCount: number;
   maxFxParticles: number;
   beamSegments: number;
-  includeSecondaryBeams: boolean;
 }
 
 interface LoadedStageTexture {
@@ -248,7 +247,6 @@ function detectDeviceGpuProfile(): DeviceGpuProfile {
       dustCount: 220,
       maxFxParticles: 440,
       beamSegments: 20,
-      includeSecondaryBeams: true,
     };
   }
   const coarsePointer = window.matchMedia?.('(pointer: coarse)').matches ?? false;
@@ -261,16 +259,16 @@ function detectDeviceGpuProfile(): DeviceGpuProfile {
     typeof navigator !== 'undefined'
       ? (navigator as Navigator & { deviceMemory?: number }).deviceMemory || 6
       : 6;
-  const isLowEnd = cores <= 4 || memGB <= 4;
+  // WebKit on iPhone 14 Pro / iPad clamps hardwareConcurrency to 4 for anti-fingerprinting; keep <= 2 so Apple Silicon devices get full fidelity
+  const isLowEnd = cores <= 2 || memGB <= 3;
 
   if (isMobile) {
     return {
       isMobile: true,
       maxDpr: isLowEnd ? 1.0 : 1.25,
-      dustCount: isLowEnd ? 75 : 110,
-      maxFxParticles: isLowEnd ? 180 : 240,
+      dustCount: isLowEnd ? 85 : 135,
+      maxFxParticles: isLowEnd ? 180 : 260,
       beamSegments: 16,
-      includeSecondaryBeams: false,
     };
   }
 
@@ -280,7 +278,6 @@ function detectDeviceGpuProfile(): DeviceGpuProfile {
     dustCount: isLowEnd ? 140 : 220,
     maxFxParticles: isLowEnd ? 280 : 440,
     beamSegments: 20,
-    includeSecondaryBeams: true,
   };
 }
 
@@ -546,13 +543,7 @@ export class Arena3DEngine {
 
     this.onResizeBound = () => this.resize();
     this.onPointerMoveBound = (e: PointerEvent) => {
-      if (
-        this.reducedMotion ||
-        this.paused ||
-        e.pointerType !== 'mouse' ||
-        this.width <= 0 ||
-        this.height <= 0
-      ) {
+      if (this.reducedMotion || this.paused || this.width <= 0 || this.height <= 0) {
         return;
       }
       this.targetPtrX = clamp(e.clientX / this.width, 0, 1);
@@ -677,9 +668,8 @@ export class Arena3DEngine {
     this.resize();
 
     window.addEventListener('resize', this.onResizeBound, { passive: true });
-    if (!this.profile.isMobile) {
-      window.addEventListener('pointermove', this.onPointerMoveBound, { passive: true });
-    }
+    window.addEventListener('pointermove', this.onPointerMoveBound, { passive: true });
+    window.addEventListener('pointerdown', this.onPointerMoveBound, { passive: true });
     document.addEventListener('visibilitychange', this.onVisibilityBound);
     this.canvas.addEventListener('webglcontextlost', this.onContextLostBound);
     this.canvas.addEventListener('webglcontextrestored', this.onContextRestoredBound);
@@ -950,11 +940,8 @@ export class Arena3DEngine {
       },
     ];
 
-    const beamConfigs = this.profile.includeSecondaryBeams
-      ? allBeamConfigs
-      : allBeamConfigs.filter((c) => !c.isSecondary);
-
-    for (const cfg of beamConfigs) {
+    // Always build all 4 volumetric rafter spotlights (gold + cyan secondary shafts, 64 triangles extra) for 100% iPhone/iPad/Desktop parity
+    for (const cfg of allBeamConfigs) {
       const { vertices, indices } = buildOpenCylinder(
         0.18,
         cfg.radiusBottom,
@@ -1259,13 +1246,16 @@ export class Arena3DEngine {
   }
 
   /** Fires 3D backdrop embers, floor shockwave, Jumbotron flare & gentle camera micro-recoil */
-  public triggerSlam(bigScore = false, targetYNorm = 0.2): void {
+  public triggerSlam(bigScore = false, targetYNorm = 0.2, targetXNorm = 0.5): void {
     if (this.reducedMotion || this.paused || !this.isActive()) return;
-    const visibleH = 2 * TAN_HALF_FOV * RESTING_CAMERA_Z;
+    const spawnDist = RESTING_CAMERA_Z - 0.3;
+    const visibleH = 2 * TAN_HALF_FOV * spawnDist;
+    const visibleW = visibleH * (this.width / Math.max(1, this.height));
+    const haloX = (clamp(targetXNorm, 0.12, 0.88) - 0.5) * visibleW;
     const haloY = (0.5 - clamp(targetYNorm, 0.08, 0.45)) * visibleH;
 
     const burstCount = this.profile.isMobile ? (bigScore ? 34 : 18) : bigScore ? 56 : 28;
-    this.spawnHaloBurst(0, haloY, burstCount);
+    this.spawnHaloBurst(haloX, haloY, burstCount);
     this.pulseRadius = 0.03;
     this.pulseStrength = bigScore ? 1.0 : 0.72;
     this.haloFlare = bigScore ? 1.0 : 0.68;
@@ -1716,6 +1706,7 @@ export class Arena3DEngine {
 
     window.removeEventListener('resize', this.onResizeBound);
     window.removeEventListener('pointermove', this.onPointerMoveBound);
+    window.removeEventListener('pointerdown', this.onPointerMoveBound);
     document.removeEventListener('visibilitychange', this.onVisibilityBound);
     this.canvas.removeEventListener('webglcontextlost', this.onContextLostBound);
     this.canvas.removeEventListener('webglcontextrestored', this.onContextRestoredBound);

@@ -250,7 +250,10 @@ export const ChromeCard: React.FC<ChromeCardProps> = React.memo(
         s.my = 50;
         s.targetMx = 50;
         s.targetMy = 50;
-        if (cardRef.current) cardRef.current.style.transition = '';
+        if (cardRef.current) {
+          cardRef.current.style.transition = '';
+          delete cardRef.current.dataset.tilting;
+        }
       }
       applyTransform(disabled ? 0 : s.rx, disabled ? 0 : s.ry, s.mx, s.my, !disabled && s.hovering);
     }, [selected, highlighting, disabled, fanAngleDeg, fanOffsetY, faceDown, isFlipping]);
@@ -265,19 +268,8 @@ export const ChromeCard: React.FC<ChromeCardProps> = React.memo(
       };
     }, []);
 
-    const handlePointerEnter = (e: React.PointerEvent<HTMLElement>) => {
-      if (disabled || e.pointerType !== 'mouse') return;
-      if (onClick || onSelectCard) sfx.playCardHover(panPosition);
-      const reducedMotion =
-        typeof window !== 'undefined' &&
-        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-      if (reducedMotion) return;
-      springRef.current.hovering = true;
-      startSpring();
-    };
-
-    const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
-      if (!cardRef.current || disabled || e.pointerType !== 'mouse') return;
+    const updateTiltFromPointer = (clientX: number, clientY: number) => {
+      if (!cardRef.current || disabled || layoutRef.current.isFlipping) return;
       const reducedMotion =
         typeof window !== 'undefined' &&
         window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -285,10 +277,11 @@ export const ChromeCard: React.FC<ChromeCardProps> = React.memo(
 
       const rect = cardRef.current.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return;
-      const px = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-      const py = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+      const px = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const py = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
       const s = springRef.current;
       s.hovering = true;
+      cardRef.current.dataset.tilting = 'true';
       s.targetRy = (px - 0.5) * 18;
       s.targetRx = (0.5 - py) * 15;
       s.targetMx = px * 100;
@@ -296,23 +289,61 @@ export const ChromeCard: React.FC<ChromeCardProps> = React.memo(
       startSpring();
     };
 
-    const handlePointerLeave = (e: React.PointerEvent<HTMLElement>) => {
-      if (e.pointerType !== 'mouse' || (!springRef.current.hovering && !springRef.current.rafId)) {
-        return;
-      }
+    const resetTilt = () => {
       const s = springRef.current;
+      if (cardRef.current) delete cardRef.current.dataset.tilting;
+      if (!s.hovering && !s.rafId) return;
       s.hovering = false;
       s.targetRx = 0;
       s.targetRy = 0;
       s.targetMx = 50;
       s.targetMy = 50;
+      if (layoutRef.current.isFlipping) {
+        s.rx = 0;
+        s.ry = 0;
+        s.mx = 50;
+        s.my = 50;
+        return;
+      }
       startSpring();
     };
 
-    // Monotonic 3-tier card silhouette: fits all 7 cards cleanly on ONE row across 1024px, 1280px, and 1440px+
+    const handlePointerEnter = (e: React.PointerEvent<HTMLElement>) => {
+      if (disabled || e.pointerType !== 'mouse') return;
+      if (onClick || onSelectCard) sfx.playCardHover(panPosition);
+      const reducedMotion =
+        typeof window !== 'undefined' &&
+        window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      if (reducedMotion) return;
+      if (layoutRef.current.isFlipping) return;
+      springRef.current.hovering = true;
+      if (cardRef.current) cardRef.current.dataset.tilting = 'true';
+      startSpring();
+    };
+
+    const handlePointerDown = (e: React.PointerEvent<HTMLElement>) => {
+      if (disabled || e.pointerType === 'mouse') return;
+      updateTiltFromPointer(e.clientX, e.clientY);
+    };
+
+    const handlePointerMove = (e: React.PointerEvent<HTMLElement>) => {
+      if (disabled) return;
+      if (e.pointerType !== 'mouse' && !springRef.current.hovering) return;
+      updateTiltFromPointer(e.clientX, e.clientY);
+    };
+
+    const handlePointerUp = (e: React.PointerEvent<HTMLElement>) => {
+      if (e.pointerType !== 'mouse') resetTilt();
+    };
+
+    const handlePointerLeave = () => {
+      resetTilt();
+    };
+
+    // Monotonic responsive card silhouette: keeps compact scoring cards sleeker than hand cards so 1024x768 & 1280x800 live scoring never collide
     const sizeClass = compact
-      ? 'w-[134px] sm:w-[148px] h-[232px] sm:h-[250px]'
-      : 'w-[132px] xl:w-[154px] 2xl:w-[172px] h-[226px] xl:h-[262px] 2xl:h-[284px]';
+      ? 'w-[122px] sm:w-[132px] xl:w-[144px] h-[196px] sm:h-[214px] xl:h-[234px]'
+      : 'w-[122px] sm:w-[132px] xl:w-[154px] 2xl:w-[172px] h-[196px] sm:h-[226px] xl:h-[246px] 2xl:h-[284px]';
 
     const headerFinishLabel =
       card.serialNumber && refInfo.serialMax
@@ -571,7 +602,7 @@ export const ChromeCard: React.FC<ChromeCardProps> = React.memo(
                 {template.name}
               </span>
               {cardNumLabel && (
-                <span className="hidden xl:inline text-[7px] font-hud font-bold text-slate-400 shrink-0 leading-none">
+                <span className="text-[6.5px] xl:text-[7px] font-hud font-bold text-slate-400 shrink-0 leading-none">
                   {cardNumLabel}
                 </span>
               )}
@@ -617,7 +648,10 @@ export const ChromeCard: React.FC<ChromeCardProps> = React.memo(
           ref={cardRef as React.RefObject<HTMLDivElement>}
           data-disabled={disabled ? 'true' : undefined}
           onPointerEnter={handlePointerEnter}
+          onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
+          onPointerUp={handlePointerUp}
+          onPointerCancel={handlePointerLeave}
           onPointerLeave={handlePointerLeave}
           onAnimationEnd={isFlipping ? handleFlipAnimationEnd : undefined}
           className={shellClass}
@@ -635,7 +669,10 @@ export const ChromeCard: React.FC<ChromeCardProps> = React.memo(
         aria-pressed={selected}
         onClick={handleClick}
         onPointerEnter={handlePointerEnter}
+        onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerLeave}
         onPointerLeave={handlePointerLeave}
         onAnimationEnd={isFlipping ? handleFlipAnimationEnd : undefined}
         className={shellClass}

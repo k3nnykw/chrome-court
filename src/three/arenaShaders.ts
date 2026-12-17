@@ -121,9 +121,9 @@ export const STAGE_BACKDROP_FRAGMENT = /* glsl */ `
     );
     color += centerPoolLin * centerGlow * floorMask * (0.02 + 0.036 * uIntense + 0.028 * uSynergy + 0.055 * uHaloFlare);
 
-    // Warm champagne & ice-cyan floor bounce under right PSA 10 Brass Pedestal (desktop/tablet wide layouts only)
-    if (uIsVault < 0.5 && uResolution.x >= 1024.0) {
-      vec2 pedPos = vec2(0.83, 0.61);
+    // Warm champagne & ice-cyan floor bounce under PSA 10 Brass Pedestal (all form factors, matching < lg side-by-side vs lg+ 3-col skyline)
+    if (uIsVault < 0.5) {
+      vec2 pedPos = uResolution.x >= 1024.0 ? vec2(0.83, 0.61) : vec2(0.79, 0.72);
       vec2 pedD = (vUv - pedPos) * vec2(2.4, 4.2);
       float pedPool = exp(-dot(pedD, pedD) * 3.8);
       float pedBreath = 0.85 + 0.15 * sin(uTime * 1.45);
@@ -137,8 +137,9 @@ export const STAGE_BACKDROP_FRAGMENT = /* glsl */ `
       color += vec3(0.34, 0.015, 0.025) * bossEdge * bossPulse * uBoss * 0.18;
     }
 
-    // 5. Top-center Arena Halo Jumbotron ambient back-glow reacting to score ticks & slams
-    vec2 haloD = (vUv - vec2(0.50, 0.89)) * vec2(aspectScaleX * 1.15, 2.2);
+    // 5. Arena Halo Jumbotron ambient back-glow reacting to score ticks & slams (tracks < lg portrait left-flank Jumbotron vs lg+ centered)
+    vec2 haloPos = uResolution.x >= 1024.0 ? vec2(0.50, 0.89) : vec2(0.30, 0.74);
+    vec2 haloD = (vUv - haloPos) * vec2(aspectScaleX * 1.15, 2.2);
     float haloGlow = exp(-dot(haloD, haloD) * 3.8);
     vec3 haloColorLin = mix(vec3(0.04, 0.45, 0.92), vec3(0.96, 0.58, 0.11), 0.45 + 0.45 * uHaloFlare);
     color += haloColorLin * haloGlow * (0.03 + 0.095 * uHaloFlare + 0.035 * uIntense);

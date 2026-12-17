@@ -14,8 +14,8 @@ interface PsaSlabProps {
   dense?: boolean;
   tooltipAlign?: 'left' | 'center' | 'right';
   isInspectOpen?: boolean;
-  onToggleInspect?: () => void;
-  onCloseInspect?: () => void;
+  onToggleInspect?: (slabId: string) => void;
+  onCloseInspect?: (slabId: string) => void;
 }
 
 function getCompactTag(subtitle: string): string {
@@ -55,7 +55,7 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
   const toggleInspect = () => {
     setDismissed(false);
     if (onToggleInspect) {
-      onToggleInspect();
+      onToggleInspect(slab.id);
     } else {
       setLocalInspectOpen((open) => !open);
     }
@@ -63,7 +63,7 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
 
   const closeInspect = () => {
     if (onCloseInspect) {
-      onCloseInspect();
+      onCloseInspect(slab.id);
     } else {
       setLocalInspectOpen(false);
     }
@@ -77,7 +77,7 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
         setDismissed(true);
         setIsFocused(false);
         if (onCloseInspect) {
-          onCloseInspect();
+          onCloseInspect(slab.id);
         } else {
           setLocalInspectOpen(false);
         }
@@ -85,7 +85,7 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
     };
     document.addEventListener('keydown', handleKeyDown);
     return () => document.removeEventListener('keydown', handleKeyDown);
-  }, [tooltipVisible, onCloseInspect]);
+  }, [tooltipVisible, onCloseInspect, slab.id]);
 
   const sizeClass = isPedestalMode
     ? 'w-full max-w-[96px] aspect-[5/7]'
@@ -96,10 +96,10 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
   const displaySubtitle = isPedestalMode ? getCompactTag(slab.subtitle) : slab.subtitle;
   const tooltipPosClass =
     tooltipAlign === 'left'
-      ? 'left-0'
+      ? 'right-0 sm:right-auto sm:left-0'
       : tooltipAlign === 'right'
         ? 'right-0'
-        : 'left-1/2 -translate-x-1/2';
+        : 'right-0 sm:right-auto sm:left-1/2 sm:-translate-x-1/2';
 
   return (
     <div
@@ -180,7 +180,7 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
                 } else {
                   setDismissed(false);
                   if (onToggleInspect) {
-                    if (!controlledOpen) onToggleInspect();
+                    if (!controlledOpen) onToggleInspect(slab.id);
                   } else {
                     setLocalInspectOpen(true);
                   }
@@ -189,8 +189,14 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
             }
           : undefined
       }
-      className={`group relative origin-bottom rounded-[10px] ${
-        isPedestalMode && dense ? 'p-[2px]' : 'p-[3px]'
+      className={`group relative origin-bottom ${
+        isPedestalMode ? 'rounded-[7px] sm:rounded-[10px]' : 'rounded-[10px]'
+      } ${
+        isPedestalMode
+          ? dense
+            ? 'p-[1px] sm:p-[2px]'
+            : 'p-[1.5px] sm:p-[3px]'
+          : 'p-[3px]'
       } transition-all duration-200 motion-reduce:transition-none motion-reduce:scale-100 motion-reduce:hover:translate-y-0 ${sizeClass} ${
         isInspectable
           ? 'cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/90 hover:z-40 focus-visible:z-40'
@@ -208,7 +214,11 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
       }}
     >
       {/* Inner Sonic-Welded Frosted Acrylic Chamber */}
-      <div className="relative h-full w-full rounded-[7.5px] bg-gradient-to-b from-[#171b26]/92 via-[#0d111a]/95 to-[#16120c]/96 overflow-hidden border border-white/45 shadow-[inset_0_1px_1px_rgba(255,255,255,0.68),inset_0_-3px_10px_rgba(251,191,36,0.3)] flex flex-col">
+      <div
+        className={`relative h-full w-full ${
+          isPedestalMode ? 'rounded-[5.5px] sm:rounded-[7.5px]' : 'rounded-[7.5px]'
+        } bg-gradient-to-b from-[#171b26]/92 via-[#0d111a]/95 to-[#16120c]/96 overflow-hidden border border-white/45 shadow-[inset_0_1px_1px_rgba(255,255,255,0.68),inset_0_-3px_10px_rgba(251,191,36,0.3)] flex flex-col`}
+      >
         {/* Diagonal Crystal Acrylic Specular Reflection + Subtle Living Glass Sheen */}
         <div
           className="pointer-events-none absolute inset-0 z-20 opacity-60"
@@ -228,16 +238,24 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
         {/* Authentic PSA Red-Framed White Flip / BGS Gold-Etched Black Label */}
         <div
           className={`relative z-10 flex items-center justify-between shrink-0 ${
-            isPedestalMode && dense ? 'px-0.5 py-[1.5px]' : 'px-1 py-[2px]'
+            isPedestalMode
+              ? dense
+                ? 'px-[1px] sm:px-0.5 py-[0.5px] sm:py-[1.5px]'
+                : 'px-[2px] sm:px-1 py-[1px] sm:py-[2px]'
+              : 'px-1 py-[2px]'
           } ${
             isBlackLabel
-              ? 'bg-gradient-to-b from-[#1a160c] to-black border-b-2 border-amber-400 text-amber-300'
-              : 'bg-gradient-to-b from-white to-slate-100 border-b-2 border-red-600 text-slate-900 shadow-[inset_0_0_0_1px_rgba(220,38,38,0.55)]'
+              ? 'bg-gradient-to-b from-[#1a160c] to-black border-b sm:border-b-2 border-amber-400 text-amber-300'
+              : 'bg-gradient-to-b from-white to-slate-100 border-b sm:border-b-2 border-red-600 text-slate-900 shadow-[inset_0_0_0_1px_rgba(220,38,38,0.55)]'
           }`}
         >
           <span
             className={`font-display rounded-[2px] leading-none ${
-              isPedestalMode && dense ? 'text-[6px] px-0.5 py-[1px]' : 'text-[7px] px-1 py-[1px]'
+              isPedestalMode
+                ? dense
+                  ? 'text-[3.75px] sm:text-[6px] px-[0.75px] sm:px-0.5 py-[0.5px] sm:py-[1px]'
+                  : 'text-[5px] sm:text-[7px] px-[1.5px] sm:px-1 py-[0.5px] sm:py-[1px]'
+                : 'text-[7px] px-1 py-[1px]'
             } ${
               isBlackLabel
                 ? 'bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950'
@@ -247,13 +265,21 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
             {isBlackLabel ? 'BGS' : 'PSA'}
           </span>
           {!dense && (
-            <span className="font-mono text-[6.5px] font-bold opacity-75 truncate px-0.5">
+            <span
+              className={`${
+                isPedestalMode ? 'hidden sm:inline' : 'inline'
+              } font-mono text-[6.5px] font-bold opacity-75 truncate px-0.5`}
+            >
               #{slab.certNumber.slice(-4)}
             </span>
           )}
           <span
             className={`font-display leading-none ${
-              isPedestalMode && dense ? 'text-[7px]' : 'text-[8px]'
+              isPedestalMode
+                ? dense
+                  ? 'text-[4.25px] sm:text-[7px]'
+                  : 'text-[5.5px] sm:text-[8px]'
+                : 'text-[8px]'
             } ${
               isBlackLabel ? 'text-amber-300' : 'text-red-600'
             }`}
@@ -264,11 +290,11 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
 
         {/* Framed Miniature Chrome Relic Card Inside Frosted Acrylic Bezel */}
         <div
-          className={`relative z-10 rounded-[4.5px] border border-amber-200/35 flex flex-col items-center justify-between text-center flex-1 min-h-0 overflow-hidden shadow-[inset_0_0_10px_rgba(255,255,255,0.16),inset_0_1px_6px_rgba(0,0,0,0.8)] ${
+          className={`relative z-10 rounded-[3.5px] sm:rounded-[4.5px] border border-amber-200/35 flex flex-col items-center justify-between text-center flex-1 min-h-0 overflow-hidden shadow-[inset_0_0_10px_rgba(255,255,255,0.16),inset_0_1px_6px_rgba(0,0,0,0.8)] ${
             isPedestalMode
               ? dense
-                ? 'm-[1.5px] px-0.5 py-0.5'
-                : 'm-[3px] px-1 py-1'
+                ? 'm-[1px] sm:m-[1.5px] px-0 sm:px-0.5 py-0 sm:py-0.5'
+                : 'm-[1.5px] sm:m-[3px] px-0.5 sm:px-1 py-0.5 sm:py-1'
               : 'm-[3.5px] px-2 py-2'
           }`}
           style={{
@@ -286,31 +312,35 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
           />
           {!(isPedestalMode && dense) && (
             <div
-              className="pointer-events-none absolute inset-[2px] rounded-[3px] border border-white/25"
+              className="pointer-events-none absolute inset-[1.5px] sm:inset-[2px] rounded-[2.5px] sm:rounded-[3px] border border-white/25"
               aria-hidden="true"
             />
           )}
 
           {/* Framed Chrome Crest Medallion */}
           <div
-            className={`relative z-10 flex items-center justify-center rounded-lg border border-amber-200/55 bg-gradient-to-b from-white/20 via-black/45 to-black/75 shadow-[0_0_16px_rgba(251,191,36,0.42)] shrink-0 ${
+            className={`relative z-10 flex items-center justify-center rounded-md sm:rounded-lg border border-amber-200/55 bg-gradient-to-b from-white/20 via-black/45 to-black/75 shadow-[0_0_16px_rgba(251,191,36,0.42)] shrink-0 ${
               isPedestalMode
                 ? dense
-                  ? 'w-4 h-4 xl:w-5 xl:h-5 text-[9.5px] xl:text-[11px]'
-                  : 'w-8 h-8 text-base mt-0.5'
+                  ? 'w-3 h-3 sm:w-4 sm:h-4 xl:w-5 xl:h-5 text-[7.5px] sm:text-[9.5px] xl:text-[11px] my-auto sm:my-0'
+                  : 'w-4 h-4 sm:w-8 sm:h-8 text-[9px] sm:text-base sm:mt-0.5'
                 : 'w-10 h-10 text-xl mb-1'
             }`}
           >
             <span className="leading-none drop-shadow">{slab.icon}</span>
           </div>
 
-          <div className="relative z-10 w-full min-w-0 my-auto">
+          <div
+            className={`relative z-10 w-full min-w-0 my-auto ${
+              isPedestalMode && dense ? 'hidden sm:block' : ''
+            }`}
+          >
             <div
               className={`text-white ${
                 isPedestalMode
                   ? dense
                     ? 'font-hud font-bold text-[6px] xl:text-[7.5px] leading-[1.05] tracking-tight break-words line-clamp-2'
-                    : 'font-display text-[8px] leading-[1.08] break-words line-clamp-2'
+                    : 'font-display text-[5.5px] sm:text-[8px] leading-[1.05] sm:leading-[1.08] break-words line-clamp-2'
                   : 'font-display text-[10.5px] leading-[1.08]'
               }`}
             >
@@ -320,7 +350,7 @@ export const PsaSlab: React.FC<PsaSlabProps> = React.memo(({
               <div
                 className={`font-hud font-bold uppercase text-amber-200/90 truncate ${
                   isPedestalMode
-                    ? 'text-[6px] tracking-normal mt-0.5'
+                    ? 'hidden sm:block text-[6px] tracking-normal mt-0.5'
                     : 'text-[8px] tracking-wider mt-0.5'
                 }`}
               >

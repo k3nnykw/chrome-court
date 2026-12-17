@@ -99,66 +99,66 @@ export const CenterComboBanner: React.FC<CenterComboBannerProps> = React.memo(
 
     return (
       <div
-        className={`vault-combo-banner relative z-10 w-full sm:w-fit sm:min-w-[490px] max-w-[660px] rounded-2xl px-5 sm:px-9 py-3 sm:py-3.5 text-center transition-transform duration-200 motion-reduce:transition-none motion-reduce:scale-100 ${
+        className={`vault-combo-banner relative z-10 w-full sm:w-fit sm:min-w-[490px] max-w-[660px] rounded-2xl px-3 sm:px-8 xl:px-9 py-1.5 sm:py-2 2xl:py-3 text-center transition-transform duration-200 motion-reduce:transition-none motion-reduce:scale-100 ${
           comboPop ? 'scale-[1.018]' : 'scale-100'
         }`}
       >
         {scoringCombo && currentStep ? (
           <div>
-            <div className="text-[11px] font-hud font-bold uppercase tracking-[0.24em] text-amber-200">
+            <div className="text-[10px] sm:text-[10.5px] xl:text-[11px] font-hud font-bold uppercase tracking-[0.22em] text-amber-200">
               {formatHeroComboName(scoringCombo.name)}
               {(scoringCombo.level ?? 1) > 1 ? ` (LV.${scoringCombo.level})` : ''}
             </div>
 
-            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2 sm:gap-3.5">
+            <div className="mt-1 sm:mt-1.5 flex flex-wrap items-center justify-center gap-1.5 sm:gap-3 xl:gap-3.5">
               {/* PTS = Champagne/White */}
               <div
-                className={`rounded-xl bg-black/55 border px-2.5 sm:px-4 py-1 shadow-inner transition-all duration-150 motion-reduce:transition-none motion-reduce:scale-100 ${
+                className={`rounded-xl bg-black/55 border px-2 sm:px-3.5 xl:px-4 py-0.5 xl:py-1 shadow-inner transition-all duration-150 motion-reduce:transition-none motion-reduce:scale-100 ${
                   tickPulse && currentStep.deltaPts
                     ? 'border-amber-300/80 scale-[1.04]'
                     : 'border-amber-200/35 scale-100'
                 }`}
               >
-                <div className="text-[9px] font-hud uppercase tracking-wider text-amber-100/80">
+                <div className="text-[8px] xl:text-[9px] font-hud uppercase tracking-wider text-amber-100/80">
                   PTS
                 </div>
-                <div className="font-display text-xl sm:text-3xl text-white tabular-nums">
+                <div className="font-display text-lg sm:text-2xl xl:text-3xl text-white tabular-nums leading-tight">
                   {animPts}
                 </div>
               </div>
 
-              <div className="font-display text-lg sm:text-2xl text-amber-200/75">×</div>
+              <div className="font-display text-base sm:text-xl xl:text-2xl text-amber-200/75">×</div>
 
               {/* MULT = Electric Ice-Cyan */}
               <div
-                className={`rounded-xl bg-black/55 border px-2.5 sm:px-4 py-1 shadow-inner transition-all duration-150 motion-reduce:transition-none motion-reduce:scale-100 ${
+                className={`rounded-xl bg-black/55 border px-2 sm:px-3.5 xl:px-4 py-0.5 xl:py-1 shadow-inner transition-all duration-150 motion-reduce:transition-none motion-reduce:scale-100 ${
                   tickPulse && (currentStep.deltaMult || currentStep.multFactor)
                     ? 'border-cyan-300/95 scale-[1.05] shadow-[0_0_16px_rgba(56,189,248,0.4)]'
                     : 'border-cyan-300/45 scale-100'
                 }`}
               >
-                <div className="text-[9px] font-hud uppercase tracking-wider text-cyan-300">
+                <div className="text-[8px] xl:text-[9px] font-hud uppercase tracking-wider text-cyan-300">
                   MULT
                 </div>
-                <div className="font-display text-xl sm:text-3xl text-cyan-300 tabular-nums drop-shadow-[0_0_12px_rgba(56,189,248,0.65)]">
+                <div className="font-display text-lg sm:text-2xl xl:text-3xl text-cyan-300 tabular-nums leading-tight drop-shadow-[0_0_12px_rgba(56,189,248,0.65)]">
                   {animMult.toFixed(2)}x
                 </div>
               </div>
 
-              <div className="font-display text-lg sm:text-2xl text-amber-200/75">=</div>
+              <div className="font-display text-base sm:text-xl xl:text-2xl text-amber-200/75">=</div>
 
               {/* PLAY SCORE pulses cleanly on each tick without remounting the equation */}
               <div
-                className={`rounded-xl bg-emerald-950/75 border px-2.5 sm:px-4 py-1 transition-all duration-150 motion-reduce:transition-none motion-reduce:scale-100 ${
+                className={`rounded-xl bg-emerald-950/75 border px-2 sm:px-3.5 xl:px-4 py-0.5 xl:py-1 transition-all duration-150 motion-reduce:transition-none motion-reduce:scale-100 ${
                   tickPulse
                     ? 'border-emerald-300 shadow-[0_0_28px_rgba(52,211,153,0.55)] scale-[1.04]'
                     : 'border-emerald-400/55 shadow-[0_0_20px_rgba(52,211,153,0.28)] scale-100'
                 }`}
               >
-                <div className="text-[9px] font-hud uppercase tracking-wider text-emerald-300">
+                <div className="text-[8px] xl:text-[9px] font-hud uppercase tracking-wider text-emerald-300">
                   PLAY SCORE
                 </div>
-                <div className="font-display text-xl sm:text-3xl text-emerald-300 tabular-nums">
+                <div className="font-display text-lg sm:text-2xl xl:text-3xl text-emerald-300 tabular-nums leading-tight">
                   {displayPlayScore.toLocaleString()}
                 </div>
               </div>
@@ -166,7 +166,7 @@ export const CenterComboBanner: React.FC<CenterComboBannerProps> = React.memo(
 
             <div
               key={currentStep.id}
-              className="animate-step-pop mt-2 inline-flex flex-wrap items-center justify-center gap-2 rounded-full border border-amber-200/25 bg-black/70 px-3.5 py-0.5 text-xs"
+              className="animate-step-pop mt-1 sm:mt-1.5 xl:mt-2 inline-flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 rounded-full border border-amber-200/25 bg-black/70 px-3 sm:px-3.5 py-0.5 text-[10.5px] sm:text-[11px] xl:text-xs"
             >
               <span className="font-display text-amber-200">{currentStep.label}</span>
               <span className="text-slate-200">{currentStep.detail}</span>
@@ -209,22 +209,22 @@ export const CenterComboBanner: React.FC<CenterComboBannerProps> = React.memo(
         ) : previewCombo ? (
           <div>
             {/* Iconic Variation B Hero Row: STARTING FIVE!   115 × 4.00x */}
-            <div className="flex flex-wrap items-baseline justify-center gap-x-4 gap-y-1">
-              <span className="font-display text-[25px] sm:text-[34px] lg:text-[38px] leading-none tracking-wide bg-gradient-to-b from-[#fff8df] via-[#f5cf7a] to-[#c98e30] bg-clip-text text-transparent drop-shadow-[0_3px_14px_rgba(251,191,36,0.48)]">
+            <div className="flex flex-wrap items-baseline justify-center gap-x-2 sm:gap-x-4 gap-y-0.5 sm:gap-y-1">
+              <span className="font-display text-[17.5px] sm:text-[34px] lg:text-[38px] leading-none tracking-wide bg-gradient-to-b from-[#fff8df] via-[#f5cf7a] to-[#c98e30] bg-clip-text text-transparent drop-shadow-[0_3px_14px_rgba(251,191,36,0.48)]">
                 {formatHeroComboName(previewCombo.name)}
               </span>
-              <span className="inline-flex items-baseline gap-2 font-display text-[25px] sm:text-[34px] lg:text-[38px] leading-none tabular-nums">
+              <span className="inline-flex items-baseline gap-1 sm:gap-2 font-display text-[17.5px] sm:text-[34px] lg:text-[38px] leading-none tabular-nums">
                 <span className="text-white drop-shadow-[0_2px_10px_rgba(255,255,255,0.32)]">
                   {animPts}
                 </span>
-                <span className="text-slate-300/80 text-xl sm:text-2xl">×</span>
+                <span className="text-slate-300/80 text-sm sm:text-2xl">×</span>
                 <span className="text-cyan-300 drop-shadow-[0_0_18px_rgba(56,189,248,0.82)]">
                   {animMult.toFixed(2)}x
                 </span>
               </span>
             </div>
 
-            <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2 text-[11px] font-hud font-bold">
+            <div className="mt-1 sm:mt-1.5 flex flex-wrap items-center justify-center gap-1 sm:gap-2 text-[9.5px] sm:text-[11px] font-hud font-bold">
               {(previewCombo.level ?? 1) > 1 && (
                 <span className="px-2 py-0.5 rounded-full bg-fuchsia-500/25 border border-fuchsia-400/60 text-[10px] text-fuchsia-200">
                   LV.{previewCombo.level}
@@ -251,22 +251,22 @@ export const CenterComboBanner: React.FC<CenterComboBannerProps> = React.memo(
             </div>
 
             {bossWarning && (
-              <div className="mt-1.5 inline-block px-2.5 py-0.5 rounded-md bg-rose-950/90 border border-rose-400/70 text-[10.5px] font-hud font-bold text-rose-200">
+              <div className="mt-1 sm:mt-1.5 inline-block px-2 sm:px-2.5 py-0.5 rounded-md bg-rose-950/90 border border-rose-400/70 text-[9.5px] sm:text-[10.5px] leading-tight font-hud font-bold text-rose-200">
                 ⚠️ {bossWarning}
               </div>
             )}
           </div>
         ) : (
-          <div className="py-0.5">
-            <div className="font-display text-xl sm:text-3xl tracking-wider bg-gradient-to-b from-[#fff7dc] via-[#f5cf7c] to-[#ca8e32] bg-clip-text text-transparent drop-shadow-[0_3px_14px_rgba(251,191,36,0.4)]">
+          <div className="py-0 sm:py-0.5">
+            <div className="font-display text-lg sm:text-3xl tracking-wider bg-gradient-to-b from-[#fff7dc] via-[#f5cf7c] to-[#ca8e32] bg-clip-text text-transparent drop-shadow-[0_3px_14px_rgba(251,191,36,0.4)] leading-tight">
               SELECT YOUR LINEUP
             </div>
-            <p className="text-xs sm:text-sm text-slate-200/90 mt-0.5">
+            <p className="text-[11px] sm:text-sm text-slate-200/90 mt-0.5 leading-snug">
               Tap <strong className="text-white">1 to 5 Topps Chrome Cards</strong> below — vary combos to ignite{' '}
               <span className="text-amber-300 font-semibold">🔥 ON FIRE (×1.25 MULT)</span>!
             </p>
             {lastPlaySlam !== null && (
-              <div className="mt-1 text-xs font-hud font-bold text-emerald-300">
+              <div className="mt-0.5 sm:mt-1 text-[11px] sm:text-xs font-hud font-bold text-emerald-300">
                 Last Play{cleanLastComboName ? ` (${cleanLastComboName})` : ''}: +{lastPlaySlam.toLocaleString()} PTS!
               </div>
             )}

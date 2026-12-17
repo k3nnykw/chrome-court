@@ -1128,7 +1128,7 @@ export default function App() {
           : '#f5c969';
 
   return (
-    <div className="relative min-h-[100dvh] screen-safe arena-court-bg flex flex-col overflow-x-hidden select-none">
+    <div className="relative court-viewport-lock screen-safe arena-court-bg flex flex-col select-none">
       {/* === LAYER 0 & 1: REAL-TIME 3D WEBGL2 CHAMPIONSHIP VAULT ARENA, VOLUMETRIC SPOTLIGHTS, BOKEH & SCORE ARCS === */}
       <Arena3DStage
         mode="court"
@@ -1148,12 +1148,13 @@ export default function App() {
         inert={isCourtBlocked || undefined}
         aria-hidden={isCourtBlocked || undefined}
         data-stage-paused={isCourtBlocked ? 'true' : undefined}
-        className="relative z-10 mx-auto w-full max-w-[1440px] flex-1 flex flex-col justify-between px-2 sm:px-4 pb-1.5 sm:pb-2 gap-1.5 sm:gap-2 lg:gap-2.5"
+        className="relative z-10 mx-auto w-full max-w-[1440px] flex-1 flex flex-col justify-between px-2 sm:px-4 pb-1 sm:pb-2 gap-1 sm:gap-2 lg:gap-2.5"
       >
         {/* TOP ARENA SKYLINE: FLOATING SMOKED-GLASS PLAQUE + SUSPENDED 3D HALO BOARD + 3D BRASS SLAB PEDESTAL */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-2.5 lg:gap-4 items-start pt-1 lg:pt-0">
+        {/* Portrait Phone & iPad (< lg): Plaque full-width above side-by-side Halo Jumbotron (7) + Full 3D Brass Pedestal (5); iPad Landscape & Desktop (lg+): 3-col 4/4/4 */}
+        <div className="grid grid-cols-12 gap-x-1.5 gap-y-1 sm:gap-2.5 lg:gap-4 items-center lg:items-start pt-0.5 lg:pt-0 shrink-0">
           {/* Left Flank: Floating Smoked-Glass Matchup Plaque & Translucent Utility Pills */}
-          <div className="lg:col-span-4 lg:pt-4">
+          <div className="col-span-12 lg:col-span-4 lg:pt-4">
             <MatchupPlaque
               rival={currentRival}
               quarter={quarter}
@@ -1175,7 +1176,7 @@ export default function App() {
           </div>
 
           {/* Center Hero: Variation B Sculpted 3D Carbon-Fiber Arena Halo Jumbotron */}
-          <div ref={jumbotronContainerRef} className="lg:col-span-4 flex items-start justify-center">
+          <div ref={jumbotronContainerRef} className="col-span-7 lg:col-span-4 flex items-start justify-center">
             <ArenaHaloJumbotron
               score={quarterScore}
               target={currentTarget}
@@ -1185,8 +1186,8 @@ export default function App() {
             />
           </div>
 
-          {/* Right Flank: 3D Illuminated Brushed-Brass & Frosted Acrylic Slab Pedestal */}
-          <div ref={pedestalContainerRef} className="lg:col-span-4 lg:pt-2">
+          {/* Right Flank: Full 3D Illuminated Brushed-Brass & Frosted Acrylic Slab Pedestal (Always Visible!) */}
+          <div ref={pedestalContainerRef} className="col-span-5 lg:col-span-4 lg:pt-2">
             <SlabPedestal
               slabs={slabs}
               maxSlabs={MAX_SLABS}
@@ -1200,8 +1201,8 @@ export default function App() {
 
         {/* OPEN CENTER COURT: FLOATING SMOKED-GLASS COMBO BANNER DIRECTLY OVER INLAID BRASS HALFCOURT */}
         <div
-          className={`relative flex-1 flex flex-col items-center justify-center min-h-[82px] sm:min-h-[120px] ${
-            isScoring ? 'py-0 sm:py-1' : 'py-0.5 sm:py-1.5'
+          className={`relative flex-1 flex flex-col items-center justify-center ${
+            isScoring ? 'py-0 sm:py-0.5' : 'py-0.5 sm:py-1.5'
           }`}
         >
           <CenterComboBanner
@@ -1219,8 +1220,8 @@ export default function App() {
 
           {/* Active Scoring Lineup Cards Popping Directly Onto the Lacquered Hardwood */}
           {scoring && scoring.played.length > 0 && (
-            <div className="relative z-10 w-full overflow-x-auto no-scrollbar sm:overflow-visible">
-              <div className="mx-auto w-fit flex flex-nowrap sm:flex-wrap items-center justify-center gap-x-2.5 gap-y-12 pt-[76px] pb-3 sm:pb-2 px-9 sm:px-0">
+            <div className="relative z-10 w-full overflow-x-auto no-scrollbar lg:overflow-visible">
+              <div className="mx-auto w-fit flex flex-nowrap lg:flex-wrap items-center justify-center gap-x-2.5 gap-y-12 pt-[72px] sm:pt-[74px] xl:pt-[76px] pb-1.5 sm:pb-2 px-9 lg:px-0">
                 {scoring.played.map((card) => {
                   const isHighlighted = currentStep?.sourceUid === card.uid;
                   return (
@@ -1262,25 +1263,25 @@ export default function App() {
         </div>
 
         {/* === CONCEPT 1 COURTSIDE FLOATING CONTROLS & SCULPTED BRUSHED-GUNMETAL CARD DOCK === */}
-        <div className="flex flex-col gap-1.5 sm:gap-2.5">
-          {/* Floating Equal-Height Controls Directly Over the Lacquered Hardwood (Hidden during live scoring to prevent inert clutter & keep 1024/1280/1440 cleanly inside 100dvh) */}
+        <div className="flex flex-col gap-0.5 sm:gap-2.5 shrink-0">
+          {/* Floating Equal-Height Controls Directly Over the Lacquered Hardwood */}
           {!isScoring && (
-            <div className="relative z-30 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+            <div className="relative z-30 flex flex-wrap items-center justify-center gap-1.5 sm:gap-3">
               {/* Desktop Left / Mobile Secondary: Stacked Variation B Smoked-Glass Counter Pills */}
               <div className="order-2 sm:order-1 flex items-center gap-1.5 sm:gap-2">
-                <div className="vault-pill h-9 sm:h-12 flex flex-col items-center justify-center rounded-full px-3 sm:px-4">
-                  <span className="text-[7.5px] sm:text-[8.5px] font-hud font-bold uppercase tracking-wider text-slate-300 leading-none">
+                <div className="vault-pill h-8 sm:h-12 flex flex-col items-center justify-center rounded-full px-2.5 sm:px-4">
+                  <span className="text-[7px] sm:text-[8.5px] font-hud font-bold uppercase tracking-wider text-slate-300 leading-none">
                     Possessions
                   </span>
-                  <span className="font-display text-sm sm:text-base text-amber-300 leading-tight tabular-nums">
+                  <span className="font-display text-xs sm:text-base text-amber-300 leading-tight tabular-nums">
                     {possessionsLeft}
                   </span>
                 </div>
-                <div className="vault-pill h-9 sm:h-12 flex flex-col items-center justify-center rounded-full px-3 sm:px-4">
-                  <span className="text-[7.5px] sm:text-[8.5px] font-hud font-bold uppercase tracking-wider text-slate-300 leading-none">
+                <div className="vault-pill h-8 sm:h-12 flex flex-col items-center justify-center rounded-full px-2.5 sm:px-4">
+                  <span className="text-[7px] sm:text-[8.5px] font-hud font-bold uppercase tracking-wider text-slate-300 leading-none">
                     Subs
                   </span>
-                  <span className="font-display text-sm sm:text-base text-cyan-300 leading-tight tabular-nums">
+                  <span className="font-display text-xs sm:text-base text-cyan-300 leading-tight tabular-nums">
                     {subsLeft}
                   </span>
                 </div>
@@ -1292,13 +1293,13 @@ export default function App() {
                   type="button"
                   disabled={selectedCards.length === 0 || possessionsLeft <= 0}
                   onClick={handleRunPlay}
-                  className={`h-11 sm:h-12 flex-1 sm:flex-none flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-4 sm:px-8 font-display text-sm sm:text-base tracking-wide whitespace-nowrap transition-all ${
+                  className={`h-10 sm:h-12 flex-1 sm:flex-none flex items-center justify-center gap-1.5 sm:gap-2 rounded-xl px-3.5 sm:px-8 font-display text-[13px] sm:text-base tracking-wide whitespace-nowrap transition-all ${
                     selectedCards.length > 0 && possessionsLeft > 0
                       ? 'btn-bevel-gold btn-ready-sheen cursor-pointer'
                       : 'btn-bevel-disabled cursor-not-allowed'
                   }`}
                 >
-                  <Play className="w-4 h-4 fill-current shrink-0" />
+                  <Play className="w-3.5 h-3.5 sm:w-4 sm:h-4 fill-current shrink-0" />
                   <span>RUN PLAY! ({selectedCards.length}/5)</span>
                 </button>
 
@@ -1306,13 +1307,13 @@ export default function App() {
                   type="button"
                   disabled={selectedCards.length === 0 || subsLeft <= 0}
                   onClick={handleSubstitute}
-                  className={`h-11 sm:h-12 flex-1 sm:flex-none flex items-center justify-center gap-1.5 rounded-xl px-4 sm:px-7 font-display text-sm sm:text-base tracking-wide uppercase whitespace-nowrap transition-all ${
+                  className={`h-10 sm:h-12 flex-1 sm:flex-none flex items-center justify-center gap-1.5 rounded-xl px-3.5 sm:px-7 font-display text-[13px] sm:text-base tracking-wide uppercase whitespace-nowrap transition-all ${
                     selectedCards.length > 0 && subsLeft > 0
                       ? 'btn-bevel-cyan cursor-pointer'
                       : 'btn-bevel-disabled cursor-not-allowed'
                   }`}
                 >
-                  <RefreshCw className="w-4 h-4 shrink-0" />
+                  <RefreshCw className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
                   <span>SUB OUT ({selectedCards.length})</span>
                 </button>
               </div>
@@ -1325,9 +1326,9 @@ export default function App() {
                     sfx.playButtonClick('ui');
                     setSortMode((m) => (m === 'position' ? 'rarity' : 'position'));
                   }}
-                  className="vault-pill h-9 sm:h-12 flex items-center gap-1.5 rounded-full hover:brightness-125 px-3 sm:px-4 text-[10px] sm:text-[11px] font-hud font-bold uppercase tracking-wider text-slate-100 cursor-pointer transition-all"
+                  className="vault-pill h-8 sm:h-12 flex items-center gap-1.5 rounded-full hover:brightness-125 px-2.5 sm:px-4 text-[9.5px] sm:text-[11px] font-hud font-bold uppercase tracking-wider text-slate-100 cursor-pointer transition-all"
                 >
-                  <ArrowUpDown className="w-3.5 h-3.5 text-amber-300" />
+                  <ArrowUpDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-300" />
                   Sort: {sortMode === 'position' ? 'POS' : 'CHROME'}
                 </button>
                 {selectedUids.length > 0 && (
@@ -1338,7 +1339,7 @@ export default function App() {
                       selectedUidsRef.current = [];
                       setSelectedUids([]);
                     }}
-                    className="vault-pill h-9 sm:h-12 rounded-full hover:brightness-125 px-3 sm:px-4 text-[10px] sm:text-[11px] font-hud font-bold uppercase tracking-wider text-slate-200 hover:text-white cursor-pointer transition-all"
+                    className="vault-pill h-8 sm:h-12 rounded-full hover:brightness-125 px-2.5 sm:px-4 text-[9.5px] sm:text-[11px] font-hud font-bold uppercase tracking-wider text-slate-200 hover:text-white cursor-pointer transition-all"
                   >
                     Clear
                   </button>
@@ -1349,7 +1350,7 @@ export default function App() {
 
           {/* Sculpted Brushed-Gunmetal Card Dock — Collapses cleanly into a sleek live status rail during scoring playback */}
           {isScoring ? (
-            <div className="gunmetal-rail-dock relative rounded-t-[20px] rounded-b-xl px-3.5 sm:px-6 h-11 sm:h-12 flex items-center justify-between gap-2 sm:gap-3 overflow-hidden">
+            <div className="gunmetal-rail-dock relative rounded-t-[20px] rounded-b-xl px-3 sm:px-6 h-10 sm:h-12 flex items-center justify-between gap-1.5 sm:gap-3 overflow-hidden">
               <div
                 className="pointer-events-none absolute inset-x-10 top-1.5 h-[2px] rounded-full opacity-65"
                 style={{
@@ -1358,24 +1359,24 @@ export default function App() {
                 }}
                 aria-hidden="true"
               />
-              <div className="flex items-center gap-2 min-w-0">
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
                 <span
                   className="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.95)] animate-pulse shrink-0"
                   aria-hidden="true"
                 />
-                <span className="font-hud text-[9.5px] sm:text-xs font-bold uppercase tracking-[0.16em] sm:tracking-[0.2em] text-amber-200 truncate">
+                <span className="font-hud text-[9px] sm:text-xs font-bold uppercase tracking-[0.14em] sm:tracking-[0.2em] text-amber-200 truncate">
                   LIVE PLAY • {scoring?.played.length ?? 0} ON COURT
                 </span>
               </div>
-              <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <span className="vault-pill rounded-full px-2.5 sm:px-3 py-0.5 sm:py-1 font-hud text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider text-slate-200 tabular-nums">
+              <div className="flex items-center gap-1 sm:gap-2 shrink-0">
+                <span className="vault-pill rounded-full px-2 sm:px-3 py-0.5 sm:py-1 font-hud text-[9px] sm:text-[10.5px] font-bold uppercase tracking-wider text-slate-200 tabular-nums">
                   POSS <strong className="text-amber-300 font-display">{possessionsLeft}</strong>
                 </span>
-                <span className="vault-pill rounded-full px-2.5 sm:px-3 py-0.5 sm:py-1 font-hud text-[9.5px] sm:text-[10.5px] font-bold uppercase tracking-wider text-slate-200 tabular-nums">
+                <span className="vault-pill rounded-full px-2 sm:px-3 py-0.5 sm:py-1 font-hud text-[9px] sm:text-[10.5px] font-bold uppercase tracking-wider text-slate-200 tabular-nums">
                   SUBS <strong className="text-cyan-300 font-display">{subsLeft}</strong>
                 </span>
-                <span className="hidden sm:inline-flex vault-pill rounded-full px-3 py-1 font-hud text-[10.5px] font-bold uppercase tracking-wider text-slate-200 tabular-nums">
-                  {sortedHand.length} ON BENCH
+                <span className="inline-flex vault-pill rounded-full px-2 sm:px-3 py-0.5 sm:py-1 font-hud text-[9px] sm:text-[10.5px] font-bold uppercase tracking-wider text-slate-200 tabular-nums">
+                  BENCH {sortedHand.length}
                 </span>
               </div>
               <div
@@ -1387,7 +1388,7 @@ export default function App() {
             <div className="relative">
               {/* Wide Chamfered Gunmetal Dock Chassis behind lower card bases */}
               <div
-                className="gunmetal-rail-dock pointer-events-none absolute inset-x-0 sm:inset-x-1 bottom-0 h-[76px] sm:h-[90px] rounded-t-[26px] rounded-b-xl overflow-hidden"
+                className="gunmetal-rail-dock pointer-events-none absolute inset-x-0 sm:inset-x-1 bottom-0 h-[66px] sm:h-[90px] rounded-t-[24px] sm:rounded-t-[26px] rounded-b-xl overflow-hidden"
                 aria-hidden="true"
               >
                 <div
@@ -1399,9 +1400,9 @@ export default function App() {
                 />
               </div>
 
-              {/* Single-Row Card Track (fits 7 cards cleanly at 1024/1280/1440; left-aligned snap-start on iPhone; pt-12 clears lifted emerald halo) */}
+              {/* Single-Row Card Track (fits 7 cards cleanly at 1024/1280/1440; left-aligned snap-start on iPhone; clears lifted emerald halo) */}
               <div className="relative z-10 overflow-x-auto no-scrollbar snap-x snap-proximity scroll-pl-3">
-                <div className="mx-auto w-fit flex flex-nowrap items-end gap-x-2 lg:gap-x-1.5 xl:gap-x-2.5 pt-12 pb-4 px-3 sm:px-4 lg:px-2 xl:px-6">
+                <div className="mx-auto w-fit flex flex-nowrap items-end gap-x-2 lg:gap-x-1.5 xl:gap-x-2.5 pt-11 2xl:pt-12 pb-2.5 sm:pb-3 2xl:pb-4 px-3 sm:px-4 lg:px-2 xl:px-6">
                   {sortedHand.map((card, idx) => {
                     const count = sortedHand.length;
                     const centerOffset = idx - (count - 1) / 2;

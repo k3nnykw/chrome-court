@@ -517,8 +517,9 @@ export const Arena3DStage: React.FC<Arena3DStageProps> = React.memo(
       if (!slamEvent || slamEvent.nonce <= lastSlamNonceRef.current) return;
       lastSlamNonceRef.current = slamEvent.nonce;
       if (document.hidden || pausedRef.current) return;
+      const tx = slamEvent.targetX ?? 0.5;
       const ty = slamEvent.targetY ?? 0.2;
-      engineRef.current?.triggerSlam(slamEvent.bigScore, ty);
+      engineRef.current?.triggerSlam(slamEvent.bigScore, ty, tx);
 
       const reducedMotion =
         typeof window !== 'undefined' &&

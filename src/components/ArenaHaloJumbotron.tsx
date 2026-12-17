@@ -83,9 +83,9 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
           aria-hidden="true"
         />
 
-        {/* True Photorealistic 3D Sculpted Carbon-Fiber & Brushed-Gunmetal Arena Halo Board with Subtle Suspension Sway */}
+        {/* True Photorealistic 3D Sculpted Carbon-Fiber & Brushed-Gunmetal Arena Halo Board with Full Suspension Trusses */}
         <div
-          className={`arena-halo-rig relative w-full max-w-[344px] sm:max-w-[430px] lg:max-w-[450px] xl:max-w-[500px] aspect-[960/544] [container-type:inline-size] transition-transform duration-300 motion-reduce:transition-none motion-reduce:scale-100 ${
+          className={`arena-halo-rig relative w-full max-w-[232px] sm:max-w-[380px] md:max-w-[430px] lg:max-w-[450px] xl:max-w-[500px] aspect-[960/544] [container-type:inline-size] transition-transform duration-300 motion-reduce:transition-none motion-reduce:scale-100 ${
             pulsing ? 'scale-[1.018]' : 'scale-100'
           }`}
         >
@@ -94,12 +94,12 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
             alt=""
             aria-hidden="true"
             decoding="async"
-            className="pointer-events-none relative z-10 h-full w-full object-contain drop-shadow-[0_20px_34px_rgba(0,0,0,0.88)] max-lg:[mask-image:linear-gradient(to_bottom,transparent_0%,black_22%)] max-lg:[-webkit-mask-image:linear-gradient(to_bottom,transparent_0%,black_22%)]"
+            className="pointer-events-none relative z-10 h-full w-full object-contain drop-shadow-[0_20px_34px_rgba(0,0,0,0.88)]"
           />
 
           {/* Live Curved LED Matrix Display strictly locked inside the recessed dark screen aperture */}
           <div
-            className="absolute z-20 overflow-hidden flex flex-col items-center justify-center text-center"
+            className="absolute z-20 overflow-hidden flex flex-col items-center justify-center gap-[0.6cqi] text-center"
             style={{
               left: '13.5%',
               right: '13.5%',
@@ -122,7 +122,7 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
             <div className="halo-screen-sheen pointer-events-none absolute inset-0" aria-hidden="true" />
 
             {(goalMet || isScoring || (lastPlaySlam ?? 0) > 0) && (
-              <div className="pointer-events-none absolute top-[4%] inset-x-0 z-10 text-[max(8px,2cqi)] font-hud font-bold uppercase tracking-[0.2em] leading-none">
+              <div className="pointer-events-none relative z-10 text-[max(6.5px,1.95cqi)] font-hud font-bold uppercase tracking-[0.14em] sm:tracking-[0.2em] leading-none">
                 {goalMet ? (
                   <span className="text-emerald-300 drop-shadow-[0_0_8px_rgba(52,211,153,0.95)]">
                     <span aria-hidden="true">★ </span>Q{quarter} TARGET CLEARED
@@ -144,7 +144,7 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
               role="status"
               aria-live="polite"
               aria-atomic="true"
-              className={`relative z-10 font-display leading-none tracking-tight tabular-nums text-[9.6cqi] mt-[2.4cqi] ${
+              className={`relative z-10 font-display leading-none tracking-tight tabular-nums text-[max(16px,9.2cqi)] ${
                 pulsing ? 'animate-score-pulse' : ''
               } ${goalMet ? 'text-emerald-200' : 'text-[#fff3d1]'}`}
               style={{
@@ -161,7 +161,7 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
 
             {/* 24-Segment Smooth Cyan-to-Gold LED Target Progress Bar (unclipped LED bloom + shimmer masked strictly to lit segments) */}
             <div
-              className="relative z-10 mt-[1.8cqi] w-[74%] rounded-full p-[0.55cqi] bg-black/82 border border-amber-300/60 shadow-[inset_0_2px_6px_rgba(0,0,0,0.95),0_0_12px_rgba(251,191,36,0.24)]"
+              className="relative z-10 mt-[0.8cqi] w-[74%] rounded-full p-[0.55cqi] bg-black/82 border border-amber-300/60 shadow-[inset_0_2px_6px_rgba(0,0,0,0.95),0_0_12px_rgba(251,191,36,0.24)]"
               role="progressbar"
               aria-label="Quarter target score progress"
               aria-valuenow={clampedScore}
@@ -208,7 +208,7 @@ export const ArenaHaloJumbotron: React.FC<ArenaHaloJumbotronProps> = React.memo(
             </div>
 
             <div
-              className="relative z-10 mt-[1.5cqi] flex items-center justify-center gap-[1.1cqi] text-[2.45cqi] font-hud font-bold tracking-[0.2em] uppercase text-[#f3e3bd] leading-none"
+              className="relative z-10 mt-[1.5cqi] flex items-center justify-center gap-[1.1cqi] text-[max(7.5px,2.45cqi)] font-hud font-bold tracking-[0.14em] sm:tracking-[0.2em] uppercase text-[#f3e3bd] leading-none"
               style={{ textShadow: '0 1px 4px rgba(0,0,0,0.95)' }}
             >
               <span className="opacity-85">TARGET</span>
